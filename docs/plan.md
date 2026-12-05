@@ -103,7 +103,8 @@ Goal: make it beautiful, and make the settled state last for hours.
 Goal: the first moment and everything around the sound.
 
 - A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
-- Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting.
+- Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting. Tyler likes the star field (`src/field.ts`): keep it as the base. Moving stars draw smooth fading tails and the canvas is cleared every frame, so nothing is left behind.
+- A quiet "jnsy.studio" link back to the main site, top-left (debug readout moved to top-right).
 - Volume and mute, and a gentle fade in and out.
 - Phone details: what happens when the screen locks or you switch apps, and the iPhone silent switch.
 - Works with the keyboard and for screen readers, at least the basics.

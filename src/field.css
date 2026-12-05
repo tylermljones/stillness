@@ -41,6 +41,26 @@ body {
   background: rgba(3, 3, 4, 0.6);
 }
 
+/* Link back to the main site, quiet in the top-left corner. */
+#home {
+  position: fixed;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 2;
+  font-size: 0.75rem;
+  letter-spacing: 0.08em;
+  color: var(--dim);
+  text-decoration: none;
+  opacity: 0.7;
+  transition: color 0.3s, opacity 0.3s;
+}
+
+#home:hover,
+#home:focus-visible {
+  color: var(--bone);
+  opacity: 1;
+}
+
 #intro[hidden] {
   display: none;
 }
@@ -75,7 +95,7 @@ h1 {
 #debug {
   position: fixed;
   top: max(0.75rem, env(safe-area-inset-top));
-  left: 0.75rem;
+  right: 0.75rem;
   margin: 0;
   padding: 0.6rem 0.8rem;
   font: inherit;
