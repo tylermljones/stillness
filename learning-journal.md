@@ -88,3 +88,15 @@
 - **Modes and phrygian:** a mode is a scale's starting point. Phrygian is the minor scale with its second note lowered a half step (D♭ in C), which gives that dark, slightly Spanish or Middle Eastern tension.
 - **Projecting onto an axis:** measuring how far a point is along a chosen direction, like reading its shadow on a slanted ruler. That's how each setting gets its own hidden direction across the field.
 - **Smooth noise:** randomness that changes gradually instead of jumping, made here from two slow waves that never line up.
+
+## 2026-12-05: Half tempo, a gradual settle, glassy hits
+
+**Tyler's feedback.** The arpeggio was still too fast at first: halve the tempo of everything. And the settle into the stretched ambient sound was very abrupt when it should fade gradually. Plus a new idea: random, sporadic glassy hits every 4 to 6 seconds, which give lovely texture when stretched.
+
+**Why the settle felt abrupt.** Energy drained *exponentially*: it lost a fixed share every second, so the biggest change came right after you stopped. The wind also dropped within a second and a half. Now there's a 6 second pause where nothing changes, then a slow S-shaped glide over 75 seconds, and the wind eases off over about 6 seconds.
+
+**Tested in a browser.** After a hard stir: energy stayed at 1.00 for the first 10 seconds, then glided down evenly (0.96, 0.91, 0.84 ... 0.12, 0.06) to settled at about 80 seconds, with the stretch climbing smoothly from 1.5x to about 60x. Stirring again lifted it straight away. Over about 95 seconds there were 18 hits, 4.2 to 6.1 seconds apart. No errors.
+
+**New concepts.**
+- **Exponential versus S-curve:** exponential is like a cup of tea cooling, fastest at the start. An S-curve is like a car pulling away and parking: gentle, steady, gentle.
+- **Scheduling ahead:** each hit is booked a tenth of a second ahead on the audio clock, so its timing stays steady even if the page is busy.

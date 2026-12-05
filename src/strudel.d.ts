@@ -32,6 +32,8 @@ declare module '@strudel/web' {
   /** Smooth random value, 0 to 1. */
   export const perlin: Pattern;
   export function hush(): void;
+  /** Play one note (a plain object of Strudel settings) at an exact audio-clock time. */
+  export function superdough(value: Record<string, unknown>, time: number, duration: number): Promise<void>;
   export function getAudioContext(): AudioContext;
   export function getSuperdoughAudioController(): {
     output: { destinationGain: GainNode };

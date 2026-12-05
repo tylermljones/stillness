@@ -55,8 +55,8 @@ export const live = {
 };
 
 export function updateMapping(s: StirState) {
-  // Ease in, so a little stirring nudges the sound and a lot transforms it.
-  const e = Math.pow(s.energy, 0.7);
+  // Energy straight through, so the settle's S-curve carries through evenly.
+  const e = s.energy;
   for (const k of Object.keys(live.axes) as AxisName[]) live.axes[k] = along(s, k);
   const ax = live.axes;
 

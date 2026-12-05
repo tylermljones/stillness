@@ -21,7 +21,7 @@ Monthly pieces (same instrument, new palette each month) are parked for now. See
 Everything hangs off a single value, **energy**, from 0 (perfectly still) to 1 (stirred right up).
 
 - **Stirring adds energy.** Faster movement adds more. Small, slow movements add a little, so gentle play gives gentle results.
-- **Energy drains on its own**, slowly, so the piece settles over roughly a minute after you stop. (A starting guess, to tune by ear.)
+- **When you stop, it settles gradually**: nothing changes for about 6 seconds, then it glides on a gentle S-curve (slow start, steady middle, soft landing) into the stretched haze over about 75 seconds. Stirring again at any point wakes it back up.
 - **Where you stir matters too.** The field is split into soft zones (low, mid, high, for example), so stirring in one area wakes those voices more than others.
 
 What energy controls:
@@ -43,6 +43,8 @@ All synthesised. Melodic layers go through the stretch (they melt into haze beau
 - **Chords:** sawtooth Cm7, D♭maj7, Cm7, B♭m7 in **C phrygian**. Position sets a low-pass filter from very dark (about 120 Hz) up to a 4 kHz ceiling.
 - **Arpeggio:** C phrygian, slow (about a note a second), uneven touch, the odd octave leap or doubled note.
 - **Drone:** a pedal low C that never moves. The "floor", always there.
+- **Glassy hits:** a single soft glass-like note at a random moment every 4 to 6 seconds (real time), C phrygian, high register, the odd two-note dyad. They pass through the stretch and smear into shimmer when settled. Sparse on purpose, unlike the removed chimes.
+- **Tempo:** everything runs at half speed (chords change every 4 s, arpeggio about a note every 2 s).
 
 **Hidden axes.** Position in the field shapes the sound, but nothing is obvious: each setting (wind volume, chord filter, wind tone, arpeggio density, drone level) reads the field along its own slanted direction, nudged at random each visit. Roughly: top is windier, right is brighter. Exact angles live in `src/tuning.ts`.
 

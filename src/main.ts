@@ -7,6 +7,7 @@ import { createStir } from './energy.ts';
 import { createField } from './field.ts';
 import { live, updateMapping } from './mapping.ts';
 import { piece } from './patterns.ts';
+import { startHits } from './hits.ts';
 import { TUNING as T } from './tuning.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -49,7 +50,8 @@ async function enter() {
     master.gain.setTargetAtTime(T.masterLevel, ctx.currentTime, 1.2);
 
     stretch.port.postMessage({ windowSize: T.stretchSlice, layers: T.stretchLayers });
-    piece().play();
+    piece().slow(T.tempoDivide).play();
+    startHits(ctx);
 
     let stats: StretchStats | null = null;
     stretch.port.onmessage = (e: MessageEvent<StretchStats>) => (stats = e.data);
@@ -63,8 +65,8 @@ async function enter() {
 
       // Equal-power blend, so the level doesn't dip in the middle.
       const t = ctx.currentTime;
-      dry.gain.setTargetAtTime(Math.sin((live.dry * Math.PI) / 2), t, 0.1);
-      wet.gain.setTargetAtTime(Math.cos((live.dry * Math.PI) / 2), t, 0.1);
+      dry.gain.setTargetAtTime(Math.sin((live.dry * Math.PI) / 2), t, 0.4);
+      wet.gain.setTargetAtTime(Math.cos((live.dry * Math.PI) / 2), t, 0.4);
       wind.set(live.windFreq, live.windGain, live.windPan, dt);
 
       // The stretch only needs an update when it has changed by a few percent.
@@ -96,7 +98,7 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext) {
   const st = stir.state;
   const f = (v: number) => v.toFixed(2);
   return [
-    `energy   ${f(st.energy)}`,
+    `energy   ${f(st.energy)}   settle ${Math.round(st.settle * 100)}%`,
     `gust     ${f(st.gust)}`,
     `where    x ${f(st.x)}  y ${f(st.y)}`,
     `axes     wind ${f(live.axes.windLevel)}  chords ${f(live.axes.chordFilter)}  tone ${f(live.axes.windTone)}  arp ${f(live.axes.arpDensity)}  drone ${f(live.axes.droneLevel)}`,

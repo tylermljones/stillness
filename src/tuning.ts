@@ -6,13 +6,27 @@ export const TUNING = {
   fullStirSpeed: 1.5,
   /** How fast stirring fills energy: per second, at full stir. */
   energyRise: 0.45,
-  /** Energy halves every this many seconds. ~14 s means settled about a minute after you stop. */
-  energyHalfLife: 14,
+  /** Stirring slower than this (share of a full stir) counts as still. */
+  stillThreshold: 0.03,
+  /** Once still: seconds before anything starts to settle... */
+  settleDelay: 6,
+  /** ...then seconds to glide (on an S-curve) all the way to settled. */
+  settleTime: 75,
   /** Gust follows stirring: seconds to rise and to fall back. */
   gustRise: 0.1,
-  gustFall: 1.5,
+  gustFall: 6,
   /** Smoothing for where in the field you're stirring, in seconds. */
   positionSmoothing: 0.6,
+
+  // --- Tempo ---
+  /** 2 = everything at half speed. */
+  tempoDivide: 2,
+
+  // --- Glassy hits ---
+  /** A single glassy note at a random moment, every this many seconds. */
+  hitGapMin: 4,
+  hitGapMax: 6,
+  hitLevel: 0.1,
 
   // --- Hidden axes ---
   // Each setting reads the field along its own direction, in degrees:

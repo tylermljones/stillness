@@ -4,8 +4,10 @@
 import { TUNING as T } from './tuning.ts';
 
 export interface StirState {
-  /** 0 = perfectly still, 1 = stirred right up. Drains slowly on its own. */
+  /** 0 = perfectly still, 1 = stirred right up. Settles slowly once you stop. */
   energy: number;
+  /** How far through settling it is, 0 (still stirring or holding) to 1 (settled). */
+  settle: number;
   /** How hard you're stirring right now, 0 to 1. Quick to rise, a second or two to fall. */
   gust: number;
   /** Where you're stirring, 0 to 1 across and down. Smoothed. */
@@ -22,6 +24,7 @@ export interface StirState {
 export function createStir(el: HTMLElement) {
   const state: StirState = {
     energy: 0,
+    settle: 1,
     gust: 0,
     x: 0.5,
     y: 0.5,
@@ -56,6 +59,11 @@ export function createStir(el: HTMLElement) {
   el.addEventListener('pointercancel', lift);
   el.addEventListener('pointerleave', lift);
 
+  // The settle: when you stop, hold for a moment, then glide down an S-curve.
+  let stillFor = 0;
+  let energyAtStill = 0;
+  const smoothstep = (t: number) => t * t * (3 - 2 * t);
+
   const follow = (from: number, to: number, seconds: number, dt: number) =>
     from + (to - from) * (1 - Math.exp(-dt / seconds));
 
@@ -72,8 +80,19 @@ export function createStir(el: HTMLElement) {
 
     state.gust = follow(state.gust, stir, stir > state.gust ? T.gustRise : T.gustFall, dt);
 
-    state.energy *= Math.pow(0.5, dt / T.energyHalfLife);
-    state.energy = Math.min(1, state.energy + stir * T.energyRise * dt);
+    if (stir > T.stillThreshold) {
+      stillFor = 0;
+      state.settle = 0;
+      state.energy = Math.min(1, state.energy + stir * T.energyRise * dt);
+      energyAtStill = state.energy;
+    } else {
+      // Exponential draining changes most right after you stop, which feels
+      // abrupt. An S-curve starts gently, glides, then lands softly.
+      stillFor += dt;
+      const p = Math.min(1, Math.max(0, (stillFor - T.settleDelay) / T.settleTime));
+      state.settle = p;
+      state.energy = energyAtStill * (1 - smoothstep(p));
+    }
 
     if (stir > 0) {
       state.x = follow(state.x, state.px, T.positionSmoothing, dt);
