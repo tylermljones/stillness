@@ -375,3 +375,7 @@ Tyler, on his Windows PC: the street takes too long to appear and the page feels
 **Checked.** In my test browser (which draws in software, so everything is far slower than a real PC) the first picture now shows after about 5 seconds instead of about 20. The finished street, readout and sound are unchanged; the test panel still works.
 
 **New concept: "code splitting".** Splitting the page's code into pieces so the browser only downloads what it needs right now, and fetches the rest later.
+
+## 2026-12-05: A lamppost favicon
+
+Tyler asked for the favicon to become a lamppost, in the same style. It keeps the same near-black square, flat bone lines and two small bone dots, and the amber dot is now the lamp itself, hanging from a shepherd's-crook post with a small hood, like the old lamps in the street. The lines are a little finer than the old star's trail so the shape still reads at 16 pixels. All three pages already point at `public/favicon.svg`, so nothing else changed.
