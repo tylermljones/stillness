@@ -88,6 +88,8 @@ export const live = {
   windFreq: T.windLow as number,
   windGain: T.windQuiet as number,
   windPan: 0,
+  delaySend: T.delaySettled as number,
+  reverbSend: T.reverbSettled as number,
   /** 0 = stirred (a pulse), 1 = settled (free time, no beat). */
   looseness: 0,
   /** Where the stir sits on each hidden axis (for the debug readout). */
@@ -102,6 +104,8 @@ export function updateMapping(s: StirState) {
   const ax = live.axes;
 
   live.looseness = 1 - e;
+  live.delaySend = lerp(T.delaySettled, T.delayStirred, e);
+  live.reverbSend = lerp(T.reverbSettled, T.reverbStirred, e) * (1 + drift('reverb'));
   live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + drift('stretch'));
   live.dry = clamp01(lerp(T.drySettled, T.dryStirred, e) + drift('dry'));
 

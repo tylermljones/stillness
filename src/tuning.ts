@@ -137,6 +137,26 @@ export const TUNING = {
   windPanFollow: 0.3,
   windPanLandscape: 0.8,
 
+  // --- Space (after the stretch) ---
+  /** Echo lengths, left and right (seconds), how much of each echo comes back round, and how dark it gets (Hz). */
+  delayLeft: 0.43,
+  delayRight: 0.61,
+  delayFeedback: 0.3,
+  delayTone: 2500,
+  /** Slow wobble in the echo length (seconds): a gentle tape feel. */
+  delayWobble: 0.004,
+  /** Echo level, and how much goes into the echoes, stirred and settled. Very subtle on purpose. */
+  delayLevel: 0.12,
+  delayStirred: 0.6,
+  delaySettled: 1,
+  /** Reverb length (seconds; the heaviest new piece on phones, so shorten if it struggles) and level. */
+  reverbSeconds: 5,
+  reverbLevel: 0.7,
+  /** How much goes into the reverb, stirred and settled, and a small fixed amount of wind. */
+  reverbStirred: 0.25,
+  reverbSettled: 0.6,
+  reverbWindSend: 0.15,
+
   // --- Drone ---
   droneQuiet: 0.2,
   droneFull: 0.4,
@@ -158,6 +178,7 @@ export const TUNING = {
     wind: { depth: 0.2, seconds: 23 },
     windTone: { depth: 0.15, seconds: 31 },
     windPan: { depth: 0.3, seconds: 19 },
+    reverb: { depth: 0.15, seconds: 43 },
   },
 
   // --- Overall ---

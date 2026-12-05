@@ -184,3 +184,20 @@
 
 **New concept.**
 - **Semitone clash:** two notes right next to each other on a keyboard. Played together they beat and grind; it's the single biggest source of "wrong" sounding harmony.
+
+## 2026-12-05: Hidden landscape, loose time, delay and reverb
+
+**What Tyler asked for.** Hide the mouse-over areas more, then looser timing, then a very subtle delay and reverb after the stretch for more dreaminess.
+
+**What changed.**
+- **Hidden landscape.** Before, each setting changed steadily as you moved one way across the screen. Now each one reads its own invisible terrain of gentle hills and valleys: a faint tendency in one direction, plus two random ripples that are different every visit. The terrain also creeps slowly over a few minutes, so a spot you've learned won't stay the same. The wind's left-right position now mostly follows its own terrain instead of your pointer.
+- **Loose timing.** While you stir, the arpeggio has a pulse (a note about every 2 s) whose tempo slowly swells faster and slower, with each note landing slightly early or late, like a person playing. As it settles, the pulse dissolves until there's no beat at all: each note just comes after its own random pause.
+- **Delay.** Two quiet echoes, one each side, at slightly different lengths, so they never line up. Each echo is darker and quieter than the last, and their length wobbles very slightly like old tape.
+- **Reverb.** A big soft room, made in code rather than recorded, after the stretch. More of it when settled.
+- Loudness matched to before.
+
+**Tested in a browser.** Walking the pointer across the screen, every setting rose and fell rather than moving one way. Arpeggio gaps: a steady-ish pulse when stirred, spread out when settled. Loudness the same (0.068 settled, 0.072 stirred). No errors.
+
+**New concepts.**
+- **Impulse response:** a recording (or here, a recipe) of how a room answers a single click. A convolution reverb plays every sound through it, so the music sounds like it's in that room.
+- **Feedback (in a delay):** sending part of the echo back into the delay so it echoes again, a little quieter each time.

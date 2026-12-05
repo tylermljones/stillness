@@ -1,13 +1,17 @@
 // The field's audio graph, and how the live settings drive it each frame.
 //
 //  Strudel (arpeggio, hits) ─┐
-//  pad (chords, drone) ──────┴─ music ─┬─ dry ───────────────┐
-//                                      └─ stretch ─ wet ─────┤
-//  wind ─────────────────────────────────────────────────────┼─ master ─ limiter ─ meter ─ speakers
+//  pad (chords, drone) ──────┴─ music ─┬─ dry ───────────┐
+//                                      └─ stretch ─ wet ─┴─ space ─┐
+//  wind ─────────────────────────────── (and a little into space) ─┴─ master ─ limiter ─ meter ─ speakers
+//
+// Space (delay then reverb, see space.ts) comes after the stretch, so the
+// echoes and the room aren't smeared by it.
 
 import type { Engine } from './engine.ts';
 import type { Harmony } from '../harmony.ts';
 import { createPad, type Pad } from './pad.ts';
+import { createSpace } from './space.ts';
 import { createWind } from './wind.ts';
 import { live } from '../mapping.ts';
 import { TUNING as T } from '../tuning.ts';
@@ -36,13 +40,16 @@ export function createMix({ ctx, strudelOut, stretch }: Engine, harmony: Harmony
   const meter = new AnalyserNode(ctx, { fftSize: 1024 });
   const wind = createWind(ctx);
   const pad = createPad(ctx, harmony);
+  const space = createSpace(ctx);
   harmony.onChord((c) => pad.change(c));
 
   strudelOut.connect(music);
   pad.output.connect(music);
-  music.connect(dry).connect(master);
-  music.connect(stretch).connect(wet).connect(master);
+  music.connect(dry).connect(space.input);
+  music.connect(stretch).connect(wet).connect(space.input);
+  space.output.connect(master);
   wind.output.connect(master);
+  wind.output.connect(space.windInput);
   master.connect(limiter).connect(meter).connect(ctx.destination);
 
   // Fade in gently rather than starting with a thump.
@@ -62,6 +69,7 @@ export function createMix({ ctx, strudelOut, stretch }: Engine, harmony: Harmony
       dry.gain.setTargetAtTime(Math.sin((live.dry * Math.PI) / 2), t, 0.4);
       wet.gain.setTargetAtTime(Math.cos((live.dry * Math.PI) / 2), t, 0.4);
       wind.set(live.windFreq, live.windGain, live.windPan, dt);
+      space.update(live.delaySend, live.reverbSend);
 
       // The stretch only needs an update when it has changed by a few percent.
       if (now - lastSent > 50 && Math.abs(Math.log(live.stretch / (lastStretch || 1))) > 0.02) {
