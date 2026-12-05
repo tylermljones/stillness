@@ -12,7 +12,9 @@
 
 import type { StirState } from '../energy.ts';
 import { TUNING } from '../tuning.ts';
-import { BUILD, GLASS, SCENE, VERT } from './shaders.ts';
+import { BUILD, GLASS, REFLECT, SCENE, VERT } from './shaders.ts';
+import { createSky, type SkyState } from '../sky/sky.ts';
+import { createMood } from '../sky/mood.ts';
 
 const T = TUNING.street;
 
@@ -32,6 +34,12 @@ interface Target {
   gFbo: WebGLFramebuffer;
   scene: WebGLTexture;
   sceneFbo: WebGLFramebuffer;
+  /** Half-size: what wet surfaces reflect, coloured each frame. */
+  refl: WebGLTexture;
+  reflFbo: WebGLFramebuffer;
+  /** The light these shadows were made for. */
+  key: number[];
+  keyIsMoon: boolean;
 }
 
 export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
@@ -83,6 +91,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   const glass = startProgram(GLASS);
   if (!glass.ok()) return null;
   let build: Program | null = null;
+  let reflect: Program | null = null;
   let scene: Program | null = null;
   let phase: 'start' | 'compiling' | 'building' | 'ready' | 'failed' = 'start';
   gl.bindVertexArray(gl.createVertexArray());
@@ -120,13 +129,24 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     const sceneFbo = gl!.createFramebuffer()!;
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, sceneFbo);
     gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, scene, 0);
-    return { w, h, g, gFbo, scene, sceneFbo };
+    const rw = Math.max(1, Math.ceil(w / 2));
+    const rh = Math.max(1, Math.ceil(h / 2));
+    const refl = tex(rw, rh, gl!.RGBA16F, gl!.RGBA, gl!.HALF_FLOAT);
+    gl!.bindTexture(gl!.TEXTURE_2D, refl);
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MIN_FILTER, gl!.LINEAR);
+    gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_MAG_FILTER, gl!.LINEAR);
+    const reflFbo = gl!.createFramebuffer()!;
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, reflFbo);
+    gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, refl, 0);
+    return { w, h, g, gFbo, scene, sceneFbo, refl, reflFbo, key: [...keyNow.dir], keyIsMoon: keyNow.moon };
   }
   function dropTarget(t: Target) {
     t.g.forEach((x) => gl!.deleteTexture(x));
     gl!.deleteTexture(t.scene);
     gl!.deleteFramebuffer(t.gFbo);
     gl!.deleteFramebuffer(t.sceneFbo);
+    gl!.deleteTexture(t.refl);
+    gl!.deleteFramebuffer(t.reflFbo);
   }
 
   // The street on screen (front), and the one being built (back). On a resize
@@ -324,6 +344,63 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   }
   const castStill = look.has('cast');
 
+  // --- The real sky ---
+  const sky = createSky();
+  const mood = createMood(sky.state);
+  const seed = Math.random() * 100; // each visit, the lights pick new moments
+  // The view looks east (setting sun behind us). World directions from compass bearing and height.
+  const YAW = 0.78; // must match camRay in shaders.ts
+  const fwd = [Math.sin(YAW), 0, Math.cos(YAW)];
+  const right = [Math.cos(YAW), 0, -Math.sin(YAW)];
+  const FACING = 90; // compass bearing the window faces
+  function dirOf(bearing: number, alt: number) {
+    const a = ((bearing - FACING) * Math.PI) / 180;
+    const e = (alt * Math.PI) / 180;
+    const h = [0, 1, 2].map((i) => fwd[i] * Math.cos(a) + right[i] * Math.sin(a));
+    return [h[0] * Math.cos(e), Math.sin(e), h[2] * Math.cos(e)];
+  }
+  const smooth = (a: number, b: number, x: number) => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  /** Shadows follow the sun while it's up (or just below), then the moon. */
+  function keyOf(st: SkyState) {
+    return st.sunAlt > -4
+      ? { dir: dirOf(st.sunBearing, Math.max(st.sunAlt, 3)), moon: false }
+      : { dir: dirOf(st.moonBearing, Math.max(st.moonAlt, 5)), moon: true };
+  }
+  let keyNow = keyOf(sky.state);
+
+  /** Everything both the reflection and scene passes need about the sky. */
+  function skyUniforms(prog: Program, st: SkyState) {
+    const m = mood.mood;
+    const u3 = (n: string, v: number[]) => gl!.uniform3fv(prog.u(n), v);
+    const u1 = (n: string, v: number) => gl!.uniform1f(prog.u(n), v);
+    u3('uSkyTop', m.skyTop);
+    u3('uSkyHorizon', m.skyHorizon);
+    u3('uCloud', m.cloud);
+    u3('uSunGlow', m.sunGlow);
+    u3('uHaze', m.haze);
+    u1('uHazeDensity', m.hazeDensity);
+    u3('uAmbient', m.ambient);
+    u3('uKey', m.key);
+    const night = 1 - smooth(-8, -2, st.sunAlt);
+    const moonUp = smooth(0, 20, st.moonAlt);
+    u3('uMoonKey', TUNING.sky.moonLight.map((v) => v * st.moonLit * moonUp * night));
+    u3('uSunDir', dirOf(st.sunBearing, Math.max(st.sunAlt, 3)));
+    u3('uSunSky', dirOf(st.sunBearing, st.sunAlt));
+    u3('uMoonDir', dirOf(st.moonBearing, Math.max(st.moonAlt, 0.5)));
+    u1('uKeyIsMoon', front?.keyIsMoon ? 1 : 0);
+    const moonShow = smooth(-1, 3, st.moonAlt) * (1 - 0.8 * smooth(-4, 8, st.sunAlt));
+    gl!.uniform4f(prog.u('uMoon'), st.moonLit, st.moonLitAngle, moonShow, 0);
+    u1('uSunAlt', st.sunAlt);
+    u1('uAltRate', st.altPerSecond);
+    u1('uRising', st.rising ? 1 : 0);
+    u1('uClock', st.clock);
+    u1('uClockRate', st.hoursPerSecond);
+    u1('uSeed', seed);
+  }
+
   // --- Loading ---
   const born = performance.now();
   let holdUntil = 0;
@@ -338,13 +415,14 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     if (phase === 'start') {
       // Leave the first frame alone so the page and intro paint, then start compiling.
       build = startProgram(BUILD);
+      reflect = startProgram(REFLECT);
       scene = startProgram(SCENE);
       phase = 'compiling';
       return;
     }
     if (phase === 'compiling') {
-      if (!build!.ready() || !scene!.ready()) return;
-      if (!build!.ok() || !scene!.ok()) {
+      if (!build!.ready() || !scene!.ready() || !reflect!.ready()) return;
+      if (!build!.ok() || !scene!.ok() || !reflect!.ok()) {
         phase = 'failed';
         onFail();
         return;
@@ -364,6 +442,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.scissor(0, back.h - buildY - rows, back.w, rows); // top down
     gl!.useProgram(build!.p);
     gl!.uniform2f(build!.u('uRes'), back.w, back.h);
+    gl!.uniform3fv(build!.u('uBuildKey'), back.key);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     gl!.disable(gl!.SCISSOR_TEST);
     buildY += rows;
@@ -397,24 +476,45 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
 
     if (dt > 0) stats.fps += (1 / dt - stats.fps) * 0.05;
 
+    // The sky: recalculated now and then, eased every frame.
+    const st = sky.update();
+    mood.update(st, dt);
+    keyNow = keyOf(st);
+    // Once a street is up and nothing is building, rebuild the shadows when the sun or moon has moved.
+    if (phase === 'ready' && front) {
+      const d = keyNow.dir.reduce((a, v, i) => a + v * front!.key[i], 0);
+      if (keyNow.moon !== front.keyIsMoon || d < Math.cos((TUNING.sky.shadowDegrees * Math.PI) / 180)) startBuild();
+    }
+
     // 1. Build the street, a strip at a time, until it's done.
     load(dt);
     if (front) reveal = Math.min(1, reveal + dt / T.revealSeconds);
 
     // 2. What moves.
-    if (front && scene) {
+    if (front && scene && reflect) {
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, front.reflFbo);
+    gl!.viewport(0, 0, Math.ceil(front.w / 2), Math.ceil(front.h / 2));
+    gl!.useProgram(reflect.p);
+    gl!.uniform2f(reflect.u('uRes'), front.w, front.h);
+    skyUniforms(reflect, st);
+    ['uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(reflect!, n, i, front!.g[i + 1]));
+    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, front.sceneFbo);
     gl!.viewport(0, 0, front.w, front.h);
     gl!.useProgram(scene.p);
     gl!.uniform2f(scene.u('uRes'), front.w, front.h);
     gl!.uniform1f(scene.u('uTime'), time);
-    gl!.uniform1f(scene.u('uRain'), rain);
+    gl!.uniform1f(scene.u('uRain'), Math.min(1, rain * mood.mood.rain));
+    gl!.uniform1f(scene.u('uExposure'), mood.mood.exposure);
+    skyUniforms(scene, st);
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
     gl!.uniform4f(scene.u('uCar'), car.x, car.z, car.dir, car.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uCarCol'), car.colour);
     gl!.uniform4f(scene.u('uWalker'), walker.x, walker.z, walker.dir, walker.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uWalkerCol'), walker.colour);
-    ['uColour', 'uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(scene!, n, i, front!.g[i]));
+    ['uShadow', 'uNormal', 'uPos'].forEach((n, i) => bindTex(scene!, n, i, front!.g[i]));
+    bindTex(scene, 'uReflCol', 3, front.refl);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     gl!.bindTexture(gl!.TEXTURE_2D, front.scene);
     gl!.generateMipmap(gl!.TEXTURE_2D);
@@ -427,7 +527,10 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.uniform2f(glass.u('uRes'), canvas.width, canvas.height);
     gl!.uniform1f(glass.u('uTime'), time);
     gl!.uniform1f(glass.u('uThick'), noFog ? 0 : T.fogThickness);
-    gl!.uniform1f(glass.u('uGrain'), T.grain);
+    gl!.uniform1f(glass.u('uGrain'), mood.mood.grain);
+    gl!.uniform1f(glass.u('uHalo'), mood.mood.halo);
+    gl!.uniform1f(glass.u('uRoom'), mood.mood.room);
+    gl!.uniform3fv(glass.u('uFogTint'), mood.mood.fogTint);
     gl!.uniform1f(glass.u('uMotion'), reduceMotion ? 0.2 : 1);
     gl!.uniform1f(glass.u('uReveal'), reveal * reveal * (3 - 2 * reveal));
     bindTex(glass, 'uScene', 0, front?.scene ?? blank);
@@ -435,5 +538,29 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 
-  return { draw, hold, stats };
+  /** Lines for the debug readout (press D). */
+  function debug() {
+    const st = sky.state;
+    const f1 = (v: number) => v.toFixed(1);
+    const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+    const dark = st.rising ? clamp01((2 - st.sunAlt) / 9) : clamp01((-1 - st.sunAlt) / 6);
+    const nc = st.clock < 12 ? st.clock + 24 : st.clock;
+    const asleep = clamp01((nc - 23) / 2.5) * (1 - 0.25 * clamp01((nc - 29.5) / 1.5));
+    const mins = Math.floor(st.clock * 60 + 1e-6);
+    const hh = Math.floor(mins / 60) % 24;
+    const mm = mins % 60;
+    const ph = st.moonPhase;
+    const phaseName = ph < 0.03 || ph > 0.97 ? 'new' : ph < 0.22 ? 'waxing crescent' : ph < 0.28 ? 'first quarter' : ph < 0.47 ? 'waxing gibbous'
+      : ph < 0.53 ? 'full' : ph < 0.72 ? 'waning gibbous' : ph < 0.78 ? 'last quarter' : 'waning crescent';
+    return [
+      `sky      ${st.zone}  ${st.lat === null ? 'no place: clock-only sun' : `~${f1(st.lat)}, ${f1(st.lng!)}`}  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}${sky.speed !== 1 ? `  x${sky.speed}` : ''}`,
+      `sun      ${f1(st.sunAlt)}° up, bearing ${Math.round(st.sunBearing)}°, ${st.rising ? 'rising' : 'setting'}`,
+      `moon     ${f1(st.moonAlt)}° up, bearing ${Math.round(st.moonBearing)}°, ${phaseName}, ${Math.round(st.moonLit * 100)}% lit`,
+      `mood     ${mood.describe(st)}`,
+      `lights   lamps ~${Math.round(dark * 90)}%, windows ~${Math.round(dark * 40 * (1 - 0.5 * asleep))}% (estimate)`,
+      `street   ${stats.readySeconds === null ? 'building' : `built in ${stats.readySeconds.toFixed(1)} s`}${phase === 'building' && front ? ', updating shadows' : ''}  ${Math.round(stats.fps)} fps`,
+    ];
+  }
+
+  return { draw, hold, stats, debug };
 }

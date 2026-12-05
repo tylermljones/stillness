@@ -283,3 +283,23 @@ The site still had the default favicon from Vite (the build tool). The new one m
 **New concepts.**
 - **Shader compiling:** turning the drawing code into instructions for the phone's graphics chip. It happens once, but it can be slow.
 - **Double buffering:** keeping two copies, showing one while preparing the other, then swapping. Used here when the screen turns.
+
+## 2026-12-05: The street follows the visitor's real sky
+
+**What Tyler asked for.** The scene should follow each visitor's own sky, using only their device clock and time zone: no location prompt, no network. Moods for night, blue hour, golden hour and day (separate dawn and dusk versions), the sun and moon in the right places, lights coming on one by one at dusk, people going to bed, and test controls. Tyler chose: setting sun behind the window, casting shadows; always overcast for now.
+
+**What changed.**
+- **Where you are, roughly.** The browser tells us the time zone name (like "Pacific/Auckland"). A small built-in table turns that into the coordinates of the zone's main city. Unknown zones, and plain "UTC", get a simple clock sun instead.
+- **The sky.** A small library (suncalc) works out the sun and moon from the time and those coordinates. Recalculated every 30 seconds, and everything eases smoothly towards it.
+- **Moods.** Four moods each for dusk and dawn, set by sun height, blended between. All their colours and strengths live in `TUNING.sky` for Tyler to adjust.
+- **The big rebuild.** The street used to be lit once and frozen. Now the build stores only shapes, shadows and where reflections land, and the lighting happens live every frame. That's what lets lights switch on one at a time and the sky change.
+- **Lights.** Every lamp and window has its own random moment to switch on as the sun goes down, and fades in over a second or so. About half the windows go off between 11 pm and 1:30 am; a few come back on before dawn. Shops open and close on the clock.
+- **Sun and moon.** The window faces east, so sunset is behind you and its light comes over your shoulder; our own building now throws its long shadow across the street. Sunrise and moonrise happen in front. The moon is drawn faintly through the cloud with its real phase, lit on the side facing the sun.
+- **Test controls.** `?street&tz=Europe/London&time=2026-06-21T17:30&speed=600`. Press D to see the zone, rough position, sun, moon, which moods are blending and roughly how many lights are on.
+
+**Checked.** Auckland 20:30 in December: golden, sun setting in the south-west, lights off. London 16:30 in December: blue hour, lights coming on. A sped-up Auckland night: lamps on one by one around 21:00, windows thinning after 23:00, sunrise in the east-south-east around 06:00, sun to the north at midday. The moon's lit side checked two independent ways. No errors, build passes.
+
+**New concepts.**
+- **Altitude and azimuth:** how high something is above the horizon (degrees), and which compass direction it's in.
+- **Uniform:** a setting the page hands the shader every frame, like the sky colour or the sun's direction.
+- **Hash:** a repeatable random number made from something's position, so each window always has "its own" random switch-on moment.

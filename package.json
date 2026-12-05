@@ -15,7 +15,9 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "@strudel/web": "^1.4.0"
+    "@strudel/web": "^1.4.0",
+    "@types/suncalc": "^1.9.2",
+    "suncalc": "^1.9.0"
   },
   "license": "AGPL-3.0-or-later"
 }

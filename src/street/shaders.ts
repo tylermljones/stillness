@@ -1,10 +1,11 @@
-// GLSL for the street. Three passes:
+// GLSL for the street. Three passes (plus a small one for reflections):
 //
-// 1. BUILD (once, a strip at a time): ray-marches the whole street and stores,
-//    per pixel, its lit colour, normal, position and what a wet surface
-//    reflects. The camera never moves, so this never needs redoing (until the
-//    screen changes size).
-// 2. SCENE (every frame): reads that, then adds what moves: rain, ripples in
+// 1. BUILD (a strip at a time, in the background): ray-marches the whole
+//    street and stores, per pixel, its shadows, normal, position and where a
+//    wet surface's reflection lands. Redone when the screen changes size, and
+//    every so often as the sun or moon moves, so shadows follow them.
+// 2. SCENE (every frame): lights it all live from the sky and the lights that
+//    are on (see sky/ for the real sky), then adds what moves: rain, ripples in
 //    the puddles, streaky reflections, the glow of lamps in the wet air, a
 //    passing car, and the ink outlines that give the cel-shaded look.
 // 3. GLASS (every frame): the window. Fog, drops, banded halos, and the
@@ -129,30 +130,73 @@ vec2 walkerSdf(vec3 p, float phase) {
   return opU(r, vec2(canopy, 24.0));
 }
 
-// Lamps and lit shops light everything; shadows only in the build pass.
-float shadowRay(vec3 ro, vec3 rd, float maxt);
+// --- The sky and the lights, set every frame from the visitor's real sky ---
+uniform vec3 uSkyTop, uSkyHorizon, uCloud, uSunGlow, uHaze, uAmbient, uKey, uMoonKey;
+uniform float uHazeDensity;
+uniform vec3 uSunDir, uMoonDir; // world directions towards the sun and moon (light, clamped above the horizon)
+uniform vec3 uSunSky;           // towards the real sun, even below the horizon (for the glow in the cloud)
+uniform float uKeyIsMoon;       // 1 if the stored shadows were made for the moon, 0 for the sun
+uniform vec4 uMoon;             // lit fraction, lit-side angle (radians anticlockwise from up), up 0..1, unused
+uniform float uSunAlt, uAltRate, uRising, uClock, uClockRate, uSeed;
 
-float shopLit(float id) { return hash1(id * 4.4 + 1.3) < 0.65 ? 1.0 : 0.0; }
 const float BW = 11.0; // building plot width
 
-vec3 lightAt(vec3 p, vec3 n, bool shadows) {
-  vec3 L = vec3(0.035, 0.05, 0.12) * (0.55 + 0.45 * n.y); // the sky's dull glow
+// Each light has its own random moment. on = 1 once x has dropped below th; fades over about 1.5 s.
+float below(float x, float th, float width) { return 1.0 - smoothstep(th - width, th + width, x); }
+// Dark enough for this light? Evening: on somewhere between -1 and -7 degrees; morning: off between -7 and +2.
+float darkFor(float h1, float h2) {
+  float th = uRising > 0.5 ? mix(-7.0, 2.0, h2) : mix(-1.0, -7.0, h1);
+  return below(uSunAlt, th, max(uAltRate * 0.75, 1e-4));
+}
+// Hours since the evening started, so 23:00 is 23 and 01:30 is 25.5.
+float nightClock() { return uClock < 12.0 ? uClock + 24.0 : uClock; }
+float clockPast(float at) { float w = max(uClockRate * 0.75, 1e-5); return smoothstep(at - w, at + w, nightClock()); }
+
+float lampOn(float k, float side) {
+  return darkFor(hash1(k * 5.1 + side * 3.3 + uSeed), hash1(k * 2.9 + side * 7.7 + uSeed * 1.3));
+}
+// People's windows: on when it's dark; about half go off between 23:00 and 01:30,
+// and a few of those come back on between 05:30 and 07:00 if it's still dark.
+float windowOn(float key) {
+  float dark = darkFor(hash1(key + uSeed), hash1(key * 1.7 + uSeed));
+  float h = hash1(key * 3.1 + uSeed * 0.7);
+  if (h < 0.5) {
+    float sleep = clockPast(23.0 + hash1(key * 4.3 + uSeed) * 2.5);
+    float wake = hash1(key * 5.9 + uSeed) < 0.25 ? clockPast(29.5 + hash1(key * 6.7 + uSeed) * 1.5) : 0.0;
+    dark *= 1.0 - sleep * (1.0 - wake);
+  }
+  return dark;
+}
+// Shops: open from 7 to 9 in the morning until 6 to 9 in the evening, whatever the sky.
+float shopOn(float id) {
+  float open = 7.0 + hash1(id * 2.3 + uSeed) * 2.0;
+  float close = 18.0 + hash1(id * 3.9 + uSeed) * 3.0;
+  float w = max(uClockRate * 0.75, 1e-5);
+  return smoothstep(open - w, open + w, uClock) * (1.0 - smoothstep(close - w, close + w, uClock));
+}
+
+float shopLit(float id) { return hash1(id * 4.4 + 1.3) < 0.65 ? shopOn(id) : 0.0; }
+
+// All the light reaching a point. sh: stored shadows (x key light, y nearest lamp this side, z nearest lamp far side).
+vec3 lightAt(vec3 p, vec3 n, vec4 sh) {
+  vec3 L = uAmbient * (0.55 + 0.45 * n.y);
+  L += uKey * max(dot(n, uSunDir), 0.0) * mix(sh.x, 1.0, uKeyIsMoon);
+  L += uMoonKey * max(dot(n, uMoonDir), 0.0) * mix(1.0, sh.x, uKeyIsMoon);
   for (int s = 0; s < 2; s++) {
     float side = float(s);
     float kc = floor((p.x - lampOff(side)) / LAMP_GAP + 0.5);
     for (int j = -1; j <= 1; j++) {
       float k = kc + float(j);
-      vec3 col = lampCol(k, side);
-      if (col.r == 0.0) continue;
+      vec3 col = lampCol(k, side) * lampOn(k, side);
+      if (col.r < 0.002) continue;
       vec3 d = lampPos(k, side) - p;
       float dist = length(d);
       vec3 l = d / dist;
       float ndl = dot(n, l);
       if (ndl <= 0.0) continue;
       float att = 48.0 / (dist * dist + 2.0) * smoothstep(-0.25, 0.35, l.y);
-      if (att * ndl < 0.004) continue;
-      float sh = shadows ? shadowRay(p + n * 0.04, l, dist - 0.4) : 1.0;
-      L += col * att * ndl * sh;
+      float shade = j == 0 ? (s == 0 ? sh.y : sh.z) : 1.0;
+      L += col * att * ndl * shade;
     }
   }
   // Light spilling out of shop windows onto the far footpath.
@@ -171,17 +215,6 @@ vec3 toon(vec3 L) {
   float q = l < 0.045 ? 0.03 : l < 0.12 ? 0.075 : l < 0.3 ? 0.19 : l < 0.7 ? 0.45 : l < 1.5 ? 0.9 : 1.6;
   return L * (q / max(l, 1e-4));
 }
-`;
-
-// ---------------------------------------------------------------------------
-// 1. BUILD
-// ---------------------------------------------------------------------------
-
-export const BUILD = COMMON + /* glsl */ `
-layout(location = 0) out vec4 oColour;
-layout(location = 1) out vec4 oNormal;
-layout(location = 2) out vec4 oPos;
-layout(location = 3) out vec4 oRefl;
 
 // Building plots: height in floors, set-back, the odd alley.
 float bFloors(float id) { return 2.0 + floor(hash1(id * 3.1) * 5.0); }
@@ -199,6 +232,186 @@ vec4 winCell(vec3 q, float hw, float floors) {
   float fl = clamp(floor((q.y - 3.6) / 3.0), 0.0, floors - 1.0);
   return vec4(q.x - (k - off) * 2.2, q.y - (3.6 + fl * 3.0 + 1.55), k, fl);
 }
+
+// Simple value noise, for clouds and puddles.
+float vnoise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
+}
+float fbm(vec2 p) {
+  float a = 0.5, s = 0.0;
+  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; }
+  return s;
+}
+
+// Always overcast: a gradient, banded low cloud, a brighter patch where the sun is,
+// and the moon showing faintly through, with its real phase.
+vec3 sky(vec3 rd) {
+  float y = max(rd.y, 0.0);
+  vec3 c = mix(uSkyHorizon, uSkyTop, smoothstep(0.0, 0.45, y));
+  vec2 uv = rd.xz / max(rd.y, 0.05) * 0.6;
+  float cl = fbm(uv + vec2(3.0, 1.0));
+  float band = floor(cl * 4.0) / 4.0;
+  c += uCloud * (band - 0.4) * (1.0 - smoothstep(0.1, 0.8, y)) * 1.4;
+  // The sun through cloud, and its glow along the horizon (also after it has set).
+  vec3 sh = normalize(vec3(uSunSky.x, 0.0, uSunSky.z) + 1e-4);
+  float toward = max(dot(normalize(vec3(rd.x, 0.0, rd.z) + 1e-4), sh), 0.0);
+  float near = max(dot(rd, uSunSky), 0.0);
+  float glow = pow(near, 12.0) * 0.8 + pow(toward, 3.0) * (1.0 - smoothstep(0.0, 0.3, y)) * 0.6;
+  c += uSunGlow * floor((glow * (0.6 + 0.6 * cl)) * 5.0) / 5.0;
+  // The moon: a soft disc, lit on the right side for its phase, dimmed by the cloud.
+  if (uMoon.z > 0.0) {
+    vec3 md = uMoonDir;
+    float cosd = dot(rd, md);
+    if (cosd > 0.999) {
+      vec3 right = normalize(cross(vec3(0.0, 1.0, 0.0), md));
+      vec3 up = cross(md, right);
+      const float R = 0.022;
+      vec2 q = vec2(dot(rd, right), dot(rd, up)) / R;
+      float r2 = dot(q, q);
+      if (r2 < 1.0) {
+        float z = sqrt(1.0 - r2);
+        float i = acos(clamp(2.0 * uMoon.x - 1.0, -1.0, 1.0)); // 0 full .. pi new
+        // The lit side faces the sun (even below the horizon): exact for every hemisphere and tilt.
+        vec2 L2 = normalize(vec2(dot(uSunSky, right), dot(uSunSky, up)) + 1e-5);
+        float lit = step(0.0, dot(vec3(q, z), vec3(L2 * sin(i), cos(i))));
+        float through = 0.25 + 0.6 * smoothstep(0.65, 0.35, cl);
+        c = mix(c, c + vec3(0.75, 0.78, 0.85) * lit * through * uMoon.z, smoothstep(1.0, 0.85, r2));
+      }
+    }
+  }
+  return c;
+}
+vec3 haze(vec3 c, vec3 rd, float t) {
+  return mix(c, uHaze, 1.0 - exp(-t * uHazeDensity));
+}
+
+struct Surf { vec3 alb; vec3 emi; float wet; };
+
+vec3 facadeCol(float id) {
+  float h = hash1(id * 5.3);
+  return h < 0.2 ? vec3(0.42, 0.19, 0.14)   // brick
+       : h < 0.4 ? vec3(0.6, 0.55, 0.46)    // cream plaster
+       : h < 0.6 ? vec3(0.27, 0.33, 0.4)    // slate blue
+       : h < 0.8 ? vec3(0.34, 0.42, 0.34)   // sage
+       : vec3(0.56, 0.33, 0.23);            // terracotta
+}
+
+Surf surface(vec3 p, vec3 n, float m) {
+  Surf s;
+  s.emi = vec3(0.0);
+  s.wet = 0.0;
+  if (m < 1.5) { // road
+    s.alb = vec3(0.13, 0.135, 0.15);
+    float lane = abs(p.z - 11.0);
+    if (lane < 0.07 && fract(p.x / 6.0) < 0.5) s.alb = vec3(0.6, 0.55, 0.38);
+    if (abs(lane - 4.4) < 0.06) s.alb = vec3(0.45, 0.45, 0.42);
+    float puddle = smoothstep(0.52, 0.6, fbm(p.xz * vec2(0.18, 0.35)));
+    s.wet = mix(0.5, 0.95, puddle);
+    if (puddle > 0.5) s.alb *= 0.6;
+  } else if (m < 2.5) { // footpath and kerb
+    bool kerb = abs(p.z - 6.0) < 0.22 || abs(p.z - 16.0) < 0.22;
+    s.alb = kerb ? vec3(0.42, 0.41, 0.39) : vec3(0.3, 0.29, 0.29);
+    if (!kerb && (fract(p.x / 1.2) < 0.04 || fract(p.z / 1.2) < 0.04)) s.alb *= 0.75;
+    s.wet = kerb ? 0.2 : 0.3;
+  } else if (m < 5.5) { // facade or upper window glass
+    float id = floor(p.x / BW);
+    s.alb = facadeCol(id);
+    if (m > 4.5) {
+      vec3 q = p - vec3((id + 0.5) * BW, 0.0, 20.0 + bSet(id));
+      vec4 w = winCell(q, bHalf(id), bFloors(id));
+      float h = hash2(vec2(id * 13.0 + w.z, w.w));
+      s.alb = vec3(0.03, 0.035, 0.05);
+      s.wet = 0.35;
+      float on = h < 0.4 ? windowOn(id * 131.0 + w.z * 17.0 + w.w * 7.3) : 0.0;
+      if (on > 0.001) {
+        vec3 e = on * (h < 0.24 ? vec3(1.0, 0.68, 0.36) : h < 0.33 ? vec3(0.5, 0.72, 1.0) * 0.7 : vec3(1.0, 0.82, 0.58) * 0.55);
+        // Half-drawn curtains on some, a soft lamp-lit gradient on all.
+        float curtain = hash2(vec2(w.w, id + w.z * 3.0)) < 0.4 && w.x > -0.05 ? 0.35 : 1.0;
+        s.emi = e * curtain * (0.8 + 0.3 * smoothstep(0.8, -0.8, w.y));
+        s.wet = 0.1;
+      }
+      // Glazing bars.
+      if (abs(w.x) < 0.035 || abs(w.y - 0.25) < 0.035) { s.emi *= 0.15; s.alb = vec3(0.5, 0.48, 0.44); s.wet = 0.0; }
+    }
+  } else if (m < 6.5) { // window sills
+    s.alb = vec3(0.62, 0.6, 0.55);
+  } else if (m < 7.5) { // lamp post
+    s.alb = vec3(0.07, 0.1, 0.09);
+  } else if (m < 8.5) { // lamp head: glows underneath
+    float k = floor((p.x - 5.0) / LAMP_GAP + 0.5);
+    float side = p.z > 11.0 ? 1.0 : 0.0;
+    k = floor((p.x - lampOff(side)) / LAMP_GAP + 0.5);
+    s.alb = vec3(0.12, 0.14, 0.13);
+    vec3 lc = lampCol(k, side) * lampOn(k, side);
+    s.emi = n.y < -0.4 ? lc * 4.0 : lc * 0.25;
+  } else if (m < 9.5) { // car body
+    float k = p.z > 11.0 ? floor((p.x - 2.0) / 7.4 + 0.5) : floor((p.x - 6.0) / 8.6 + 0.5) + 40.0;
+    float h = hash1(k * 6.6);
+    s.alb = h < 0.25 ? vec3(0.45, 0.08, 0.07) : h < 0.45 ? vec3(0.1, 0.16, 0.3) : h < 0.65 ? vec3(0.7, 0.7, 0.68)
+          : h < 0.8 ? vec3(0.38, 0.4, 0.42) : vec3(0.6, 0.45, 0.12);
+    s.wet = 0.2;
+  } else if (m < 10.5) { // car windows
+    s.alb = vec3(0.03, 0.04, 0.06);
+    s.wet = 0.4;
+  } else if (m < 11.25) { // tyres
+    s.alb = vec3(0.03);
+  } else if (m < 11.75) { // tree trunk
+    s.alb = vec3(0.16, 0.11, 0.08);
+  } else if (m < 12.5) { // tree crown
+    s.alb = vec3(0.13, 0.22, 0.13) * (0.85 + 0.3 * hash2(floor(p.xy * 3.0)));
+  } else if (m < 13.5) { // the taller row behind: a few lit windows
+    s.alb = vec3(0.1, 0.11, 0.16);
+    vec2 g = vec2(abs(n.x) > 0.5 ? p.z : p.x, p.y) / vec2(1.8, 2.6);
+    vec2 f = fract(g);
+    if (f.x > 0.25 && f.x < 0.75 && f.y > 0.3 && f.y < 0.8 && hash2(floor(g) + floor(p.x / 16.0) * 7.0) < 0.13)
+      s.emi = vec3(1.0, 0.75, 0.45) * 0.55 * windowOn(dot(floor(g), vec2(7.1, 13.3)) + floor(p.x / 16.0) * 3.0);
+  } else if (m < 14.5) { // awning: stripes
+    float id = floor(p.x / BW);
+    vec3 a = hash1(id * 4.9) < 0.5 ? vec3(0.5, 0.12, 0.1) : vec3(0.13, 0.3, 0.22);
+    s.alb = fract(p.x / 0.7) < 0.5 ? a : vec3(0.62, 0.58, 0.5);
+  } else if (m < 15.5) { // cornices, bands, chimneys
+    s.alb = facadeCol(floor(p.x / BW)) * 0.75 + 0.06;
+  } else if (m < 16.5) { // shop glass: lit shops show shelves and a counter
+    float id = floor(p.x / BW);
+    s.alb = vec3(0.03, 0.035, 0.05);
+    s.wet = 0.3;
+    float open = shopLit(id);
+    if (open > 0.001) {
+      float shelf = fract(p.y * 1.4) < 0.12 ? 0.45 : 1.0;
+      float counter = p.y < 1.25 ? 0.6 : 1.0;
+      float mull = fract((p.x - id * BW) / 2.5) < 0.03 ? 0.1 : 1.0;
+      s.emi = vec3(1.0, 0.74, 0.45) * 0.75 * open * shelf * counter * mull;
+      s.wet = 0.1;
+    }
+  } else if (m < 19.5) { // timber power pole
+    s.alb = vec3(0.24, 0.2, 0.17);
+  } else if (m < 20.5) { // shelter glass
+    s.alb = vec3(0.04, 0.05, 0.07);
+    s.wet = 0.35;
+  } else { // the lit advert: a pale panel with a soft shape on it
+    vec2 a = vec2(p.z - 18.6, p.y - 1.3);
+    float blob = smoothstep(0.45, 0.4, length(a - vec2(0.05, 0.15)));
+    s.alb = vec3(0.1);
+    s.emi = mix(vec3(0.75, 0.85, 1.0), vec3(0.95, 0.45, 0.35), blob) * 0.9;
+  }
+  return s;
+}
+
+`;
+
+// ---------------------------------------------------------------------------
+// 1. BUILD
+// ---------------------------------------------------------------------------
+
+export const BUILD = COMMON + /* glsl */ `
+layout(location = 0) out vec4 oShadow; // key light, nearest lamp this side, nearest lamp far side
+layout(location = 1) out vec4 oNormal; // normal, material
+layout(location = 2) out vec4 oPos;    // position, distance
+layout(location = 3) out vec4 oRefl;   // what a wet surface reflects: distance along the bounce, material, its normal (packed)
+
+uniform vec3 uBuildKey; // towards the key light (sun or moon) these shadows are made for
 
 vec2 building(vec3 p, float id) {
   float hw = bHalf(id);
@@ -246,7 +459,7 @@ vec2 buildings(vec3 p) {
 // A taller, plainer row of buildings further back.
 vec2 skylineCell(vec3 p, float id) {
   float h = hash1(id * 5.9 + 2.0);
-  float H = 16.0 + h * h * 40.0;
+  float H = 10.0 + h * h * 22.0; // kept low so sunrise and moonrise show over it
   vec3 c = vec3((id + 0.5) * 16.0, H * 0.5, 52.0 + hash1(id * 3.3) * 14.0);
   return vec2(sdBox(p - c, vec3(5.0 + hash1(id) * 2.5, H * 0.5, 7.0)), 13.0);
 }
@@ -340,13 +553,20 @@ vec2 march(vec3 ro, vec3 rd, float tmax) {
   return vec2(tmax, 0.0);
 }
 
+// Our own building (the one we're looking out of). Never drawn, since we're inside
+// it, but it blocks the sun: with the sun behind us, its shadow reaches across the street.
+float ownBuilding(vec3 p) {
+  return sdBox(p - vec3(0.0, 6.5, -8.0), vec3(16.0, 6.5, 8.0));
+}
+
 float shadowRay(vec3 ro, vec3 rd, float maxt) {
   float res = 1.0;
   float t = 0.05;
   for (int i = 0; i < 40; i++) {
-    float h = map(ro + rd * t).x;
+    vec3 q = ro + rd * t;
+    float h = min(map(q).x, ownBuilding(q));
     res = min(res, 12.0 * h / t);
-    t += clamp(h, 0.04, 1.5);
+    t += clamp(h, 0.04, 3.0);
     if (res < 0.05 || t > maxt) break;
   }
   return smoothstep(0.2, 0.45, res); // a hard, inked shadow edge
@@ -359,149 +579,20 @@ vec3 calcNormal(vec3 p, float t) {
     e.yxy * map(p + e.yxy).x + e.xxx * map(p + e.xxx).x);
 }
 
-// Simple value noise, for clouds and puddles.
-float vnoise(vec2 p) {
-  vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash2(i), hash2(i + vec2(1, 0)), f.x), mix(hash2(i + vec2(0, 1)), hash2(i + vec2(1, 1)), f.x), f.y);
-}
-float fbm(vec2 p) {
-  float a = 0.5, s = 0.0;
-  for (int i = 0; i < 4; i++) { s += a * vnoise(p); p *= 2.03; a *= 0.5; }
-  return s;
+// Normals packed into two numbers (octahedral encoding), to fit the reflection buffer.
+vec2 octPack(vec3 n) {
+  n /= abs(n.x) + abs(n.y) + abs(n.z);
+  vec2 o = n.y >= 0.0 ? n.xz : (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0);
+  return o;
 }
 
-vec3 sky(vec3 rd) {
-  float y = max(rd.y, 0.0);
-  vec3 c = mix(vec3(0.24, 0.16, 0.2), vec3(0.08, 0.09, 0.19), smoothstep(0.0, 0.18, y));
-  c = mix(c, vec3(0.03, 0.035, 0.08), smoothstep(0.18, 0.5, y));
-  // Low cloud, lit from below by the town, in flat bands.
-  vec2 uv = rd.xz / max(rd.y, 0.05) * 0.6;
-  float cl = fbm(uv + vec2(3.0, 1.0));
-  float band = floor(cl * 4.0) / 4.0;
-  c += vec3(0.06, 0.05, 0.08) * band * (1.0 - smoothstep(0.1, 0.7, y)) * 1.4;
-  return c;
-}
-vec3 haze(vec3 c, vec3 rd, float t) {
-  float f = 1.0 - exp(-t * 0.012);
-  vec3 h = mix(vec3(0.14, 0.11, 0.17), vec3(0.08, 0.09, 0.18), smoothstep(0.0, 0.2, rd.y));
-  return mix(c, h, f);
-}
-
-struct Surf { vec3 alb; vec3 emi; float wet; };
-
-vec3 facadeCol(float id) {
-  float h = hash1(id * 5.3);
-  return h < 0.2 ? vec3(0.42, 0.19, 0.14)   // brick
-       : h < 0.4 ? vec3(0.6, 0.55, 0.46)    // cream plaster
-       : h < 0.6 ? vec3(0.27, 0.33, 0.4)    // slate blue
-       : h < 0.8 ? vec3(0.34, 0.42, 0.34)   // sage
-       : vec3(0.56, 0.33, 0.23);            // terracotta
-}
-
-Surf surface(vec3 p, vec3 n, float m) {
-  Surf s;
-  s.emi = vec3(0.0);
-  s.wet = 0.0;
-  if (m < 1.5) { // road
-    s.alb = vec3(0.13, 0.135, 0.15);
-    float lane = abs(p.z - 11.0);
-    if (lane < 0.07 && fract(p.x / 6.0) < 0.5) s.alb = vec3(0.6, 0.55, 0.38);
-    if (abs(lane - 4.4) < 0.06) s.alb = vec3(0.45, 0.45, 0.42);
-    float puddle = smoothstep(0.52, 0.6, fbm(p.xz * vec2(0.18, 0.35)));
-    s.wet = mix(0.5, 0.95, puddle);
-    if (puddle > 0.5) s.alb *= 0.6;
-  } else if (m < 2.5) { // footpath and kerb
-    bool kerb = abs(p.z - 6.0) < 0.22 || abs(p.z - 16.0) < 0.22;
-    s.alb = kerb ? vec3(0.42, 0.41, 0.39) : vec3(0.3, 0.29, 0.29);
-    if (!kerb && (fract(p.x / 1.2) < 0.04 || fract(p.z / 1.2) < 0.04)) s.alb *= 0.75;
-    s.wet = kerb ? 0.2 : 0.3;
-  } else if (m < 5.5) { // facade or upper window glass
-    float id = floor(p.x / BW);
-    s.alb = facadeCol(id);
-    if (m > 4.5) {
-      vec3 q = p - vec3((id + 0.5) * BW, 0.0, 20.0 + bSet(id));
-      vec4 w = winCell(q, bHalf(id), bFloors(id));
-      float h = hash2(vec2(id * 13.0 + w.z, w.w));
-      s.alb = vec3(0.03, 0.035, 0.05);
-      s.wet = 0.35;
-      if (h < 0.4) {
-        vec3 e = h < 0.24 ? vec3(1.0, 0.68, 0.36) : h < 0.33 ? vec3(0.5, 0.72, 1.0) * 0.7 : vec3(1.0, 0.82, 0.58) * 0.55;
-        // Half-drawn curtains on some, a soft lamp-lit gradient on all.
-        float curtain = hash2(vec2(w.w, id + w.z * 3.0)) < 0.4 && w.x > -0.05 ? 0.35 : 1.0;
-        s.emi = e * curtain * (0.8 + 0.3 * smoothstep(0.8, -0.8, w.y));
-        s.wet = 0.1;
-      }
-      // Glazing bars.
-      if (abs(w.x) < 0.035 || abs(w.y - 0.25) < 0.035) { s.emi *= 0.15; s.alb = vec3(0.5, 0.48, 0.44); s.wet = 0.0; }
-    }
-  } else if (m < 6.5) { // window sills
-    s.alb = vec3(0.62, 0.6, 0.55);
-  } else if (m < 7.5) { // lamp post
-    s.alb = vec3(0.07, 0.1, 0.09);
-  } else if (m < 8.5) { // lamp head: glows underneath
-    float k = floor((p.x - 5.0) / LAMP_GAP + 0.5);
-    float side = p.z > 11.0 ? 1.0 : 0.0;
-    k = floor((p.x - lampOff(side)) / LAMP_GAP + 0.5);
-    s.alb = vec3(0.12, 0.14, 0.13);
-    if (n.y < -0.4) s.emi = lampCol(k, side) * 4.0; else if (lampCol(k, side).r > 0.0) s.emi = lampCol(k, side) * 0.25;
-  } else if (m < 9.5) { // car body
-    float k = p.z > 11.0 ? floor((p.x - 2.0) / 7.4 + 0.5) : floor((p.x - 6.0) / 8.6 + 0.5) + 40.0;
-    float h = hash1(k * 6.6);
-    s.alb = h < 0.25 ? vec3(0.45, 0.08, 0.07) : h < 0.45 ? vec3(0.1, 0.16, 0.3) : h < 0.65 ? vec3(0.7, 0.7, 0.68)
-          : h < 0.8 ? vec3(0.38, 0.4, 0.42) : vec3(0.6, 0.45, 0.12);
-    s.wet = 0.2;
-  } else if (m < 10.5) { // car windows
-    s.alb = vec3(0.03, 0.04, 0.06);
-    s.wet = 0.4;
-  } else if (m < 11.25) { // tyres
-    s.alb = vec3(0.03);
-  } else if (m < 11.75) { // tree trunk
-    s.alb = vec3(0.16, 0.11, 0.08);
-  } else if (m < 12.5) { // tree crown
-    s.alb = vec3(0.13, 0.22, 0.13) * (0.85 + 0.3 * hash2(floor(p.xy * 3.0)));
-  } else if (m < 13.5) { // the taller row behind: a few lit windows
-    s.alb = vec3(0.1, 0.11, 0.16);
-    vec2 g = vec2(abs(n.x) > 0.5 ? p.z : p.x, p.y) / vec2(1.8, 2.6);
-    vec2 f = fract(g);
-    if (f.x > 0.25 && f.x < 0.75 && f.y > 0.3 && f.y < 0.8 && hash2(floor(g) + floor(p.x / 16.0) * 7.0) < 0.13)
-      s.emi = vec3(1.0, 0.75, 0.45) * 0.55;
-  } else if (m < 14.5) { // awning: stripes
-    float id = floor(p.x / BW);
-    vec3 a = hash1(id * 4.9) < 0.5 ? vec3(0.5, 0.12, 0.1) : vec3(0.13, 0.3, 0.22);
-    s.alb = fract(p.x / 0.7) < 0.5 ? a : vec3(0.62, 0.58, 0.5);
-  } else if (m < 15.5) { // cornices, bands, chimneys
-    s.alb = facadeCol(floor(p.x / BW)) * 0.75 + 0.06;
-  } else if (m < 16.5) { // shop glass: lit shops show shelves and a counter
-    float id = floor(p.x / BW);
-    s.alb = vec3(0.03, 0.035, 0.05);
-    s.wet = 0.3;
-    if (shopLit(id) > 0.5) {
-      float shelf = fract(p.y * 1.4) < 0.12 ? 0.45 : 1.0;
-      float counter = p.y < 1.25 ? 0.6 : 1.0;
-      float mull = fract((p.x - id * BW) / 2.5) < 0.03 ? 0.1 : 1.0;
-      s.emi = vec3(1.0, 0.74, 0.45) * 0.75 * shelf * counter * mull;
-      s.wet = 0.1;
-    }
-  } else if (m < 19.5) { // timber power pole
-    s.alb = vec3(0.24, 0.2, 0.17);
-  } else if (m < 20.5) { // shelter glass
-    s.alb = vec3(0.04, 0.05, 0.07);
-    s.wet = 0.35;
-  } else { // the lit advert: a pale panel with a soft shape on it
-    vec2 a = vec2(p.z - 18.6, p.y - 1.3);
-    float blob = smoothstep(0.45, 0.4, length(a - vec2(0.05, 0.15)));
-    s.alb = vec3(0.1);
-    s.emi = mix(vec3(0.75, 0.85, 1.0), vec3(0.95, 0.45, 0.35), blob) * 0.9;
-  }
-  return s;
-}
-
-vec3 shade(vec3 p, vec3 n, float m, vec3 rd, float t, bool shadows) {
-  if (m < 0.5) return sky(rd);
-  Surf s = surface(p, n, m);
-  vec3 c = s.alb * toon(lightAt(p, n, shadows)) + s.emi;
-  return haze(c, rd, t);
+float lampShadow(vec3 p, vec3 n, float side) {
+  float k = floor((p.x - lampOff(side)) / LAMP_GAP + 0.5);
+  vec3 d = lampPos(k, side) - p;
+  float dist = length(d);
+  vec3 l = d / dist;
+  if (dot(n, l) <= 0.0 || dist > 30.0) return 1.0;
+  return shadowRay(p + n * 0.04, l, dist - 0.4);
 }
 
 void main() {
@@ -511,30 +602,64 @@ void main() {
   float m = h.y;
   vec3 p = CAM + rd * t;
   if (m < 0.5) {
-    oColour = vec4(sky(rd), 1.0);
+    oShadow = vec4(1.0);
     oNormal = vec4(0.0, 0.0, -1.0, 0.0);
     oPos = vec4(CAM + rd * 1000.0, 1000.0);
     oRefl = vec4(0.0);
     return;
   }
   vec3 n = calcNormal(p, t);
-  Surf s = surface(p, n, m);
-  oColour = vec4(haze(s.alb * toon(lightAt(p, n, true)) + s.emi, rd, t), 1.0);
+  float key = dot(n, uBuildKey) > 0.0 ? shadowRay(p + n * 0.05, uBuildKey, 80.0) : 0.0;
+  oShadow = vec4(key, lampShadow(p, n, 0.0), lampShadow(p, n, 1.0), 1.0);
   oNormal = vec4(n, m);
   oPos = vec4(p, t);
-  // What a wet surface reflects (lit, but without shadows, to save time).
-  vec3 refl = vec3(0.0);
-  float wet = 0.0;
+  // Where the bounce off a wet surface lands; it's coloured live each frame.
+  oRefl = vec4(0.0);
+  Surf s = surface(p, n, m);
   if (s.wet > 0.0) {
     vec3 r = reflect(rd, n);
     vec3 ro = p + n * 0.03;
     vec2 rh = march(ro, r, 160.0);
-    vec3 rp = ro + r * rh.x;
-    refl = rh.y < 0.5 ? sky(r) : shade(rp, calcNormal(rp, rh.x), rh.y, r, rh.x + t, false);
-    float fres = 0.25 + 0.75 * pow(1.0 - max(dot(-rd, n), 0.0), 4.0);
-    wet = s.wet * fres;
+    vec3 rn = rh.y < 0.5 ? vec3(0.0, 1.0, 0.0) : calcNormal(ro + r * rh.x, rh.x);
+    oRefl = vec4(rh.x, rh.y, octPack(rn));
   }
-  oRefl = vec4(refl, wet);
+}
+`;
+
+// ---------------------------------------------------------------------------
+// 1b. REFLECT (every frame, half size): colours what each wet surface mirrors,
+//     so lights switching on show in the puddles too.
+// ---------------------------------------------------------------------------
+
+export const REFLECT = COMMON + /* glsl */ `
+uniform sampler2D uNormal, uPos, uRefl;
+out vec4 o;
+
+vec3 octUnpack(vec2 e) {
+  vec3 n = vec3(e.x, 1.0 - abs(e.x) - abs(e.y), e.y);
+  if (n.y < 0.0) n.xz = (1.0 - abs(n.zx)) * vec2(n.x >= 0.0 ? 1.0 : -1.0, n.z >= 0.0 ? 1.0 : -1.0);
+  return normalize(n);
+}
+
+void main() {
+  vec2 frag = gl_FragCoord.xy * 2.0 - 0.5;
+  ivec2 ip = clamp(ivec2(frag), ivec2(0), ivec2(uRes) - 1);
+  vec4 rf = texelFetch(uRefl, ip, 0);
+  if (rf.x == 0.0) { o = vec4(0.0); return; }
+  vec4 g1 = texelFetch(uNormal, ip, 0);
+  vec4 g2 = texelFetch(uPos, ip, 0);
+  vec3 rd = camRay(frag);
+  vec3 r = reflect(rd, g1.xyz);
+  vec3 c;
+  if (rf.y < 0.5) {
+    c = sky(r);
+  } else {
+    vec3 rp = g2.xyz + g1.xyz * 0.03 + r * rf.x;
+    vec3 rn = octUnpack(rf.zw);
+    Surf s = surface(rp, rn, rf.y);
+    c = haze(s.alb * toon(lightAt(rp, rn, vec4(1.0))) + s.emi, r, g2.w + rf.x);
+  }
+  o = vec4(c, 1.0);
 }
 `;
 
@@ -543,15 +668,13 @@ void main() {
 // ---------------------------------------------------------------------------
 
 export const SCENE = COMMON + /* glsl */ `
-uniform sampler2D uColour, uNormal, uPos, uRefl;
-uniform float uTime, uRain, uSlant;
+uniform sampler2D uShadow, uNormal, uPos, uReflCol;
+uniform float uTime, uRain, uSlant, uExposure;
 uniform vec4 uCar; // x, z, direction (+1/-1), on
 uniform vec3 uCarCol;
 uniform vec4 uWalker; // x, z, direction, on
 uniform vec3 uWalkerCol;
 out vec4 o;
-
-float shadowRay(vec3 ro, vec3 rd, float maxt) { return 1.0; }
 
 vec4 at(sampler2D s, ivec2 ip) {
   return texelFetch(s, clamp(ip, ivec2(0), ivec2(uRes) - 1), 0);
@@ -590,15 +713,26 @@ vec3 carLocal(vec3 p) { vec3 q = p - vec3(uCar.x, 0.0, uCar.y); q.x *= uCar.z; r
 
 void main() {
   ivec2 ip = ivec2(gl_FragCoord.xy);
+  vec4 g0 = at(uShadow, ip);
   vec4 g1 = at(uNormal, ip);
   vec4 g2 = at(uPos, ip);
-  vec4 g3 = at(uRefl, ip);
-  vec3 col = at(uColour, ip).rgb;
   vec3 n = g1.xyz;
   vec3 p = g2.xyz;
   float t = g2.w;
+  float m = g1.w;
   vec3 rd = camRay(gl_FragCoord.xy);
   bool ground = n.y > 0.9 && t < 200.0;
+
+  // Light everything live, from the sky as it is now and whichever lights are on.
+  vec3 col;
+  vec4 g3 = vec4(0.0); // .a: how much this surface mirrors
+  if (m < 0.5) {
+    col = sky(rd);
+  } else {
+    Surf s = surface(p, n, m);
+    col = haze(s.alb * toon(lightAt(p, n, g0)) + s.emi, rd, t);
+    g3.a = s.wet * (0.25 + 0.75 * pow(1.0 - max(dot(-rd, n), 0.0), 4.0));
+  }
 
   // Wet surfaces: a streaky, rippling reflection.
   vec3 rip = vec3(0.0);
@@ -610,7 +744,7 @@ void main() {
     for (int k = -4; k <= 4; k++) {
       float w = 1.0 - abs(float(k)) / 5.0;
       ivec2 q = ip + ivec2(rip.xy * 5.0) + ivec2(0, k * len / 4);
-      r += at(uRefl, q).rgb * w;
+      r += texture(uReflCol, (vec2(q) + 0.5) / uRes).rgb * w;
       wsum += w;
     }
     r /= wsum;
@@ -638,7 +772,7 @@ void main() {
             carSdf(carLocal(wp + e.yxy)).x - carSdf(carLocal(wp - e.yxy)).x,
             carSdf(carLocal(wp + e.yyx)).x - carSdf(carLocal(wp - e.yyx)).x));
           vec3 alb = h.y < 6.5 ? vec3(0.6) : h.y < 9.5 ? uCarCol : vec3(0.03, 0.04, 0.06);
-          vec3 c = alb * toon(lightAt(wp, cn, false));
+          vec3 c = alb * toon(lightAt(wp, cn, vec4(1.0)));
           // Glossy top: a flat band of sky and lamp light.
           if (h.y > 8.5 && h.y < 9.5 && cn.y > 0.6) c += vec3(0.12, 0.1, 0.1);
           if (h.y > 9.5 && h.y < 10.5) c += vec3(0.05, 0.05, 0.08) * step(0.3, cn.y);
@@ -707,7 +841,7 @@ void main() {
             walkerSdf(q + e.yyx, phase).x - walkerSdf(q - e.yyx, phase).x));
           wn.x *= uWalker.z;
           vec3 alb = h.y > 23.5 ? uWalkerCol : h.y > 22.5 ? vec3(0.06, 0.06, 0.07) : vec3(0.16, 0.15, 0.2);
-          col = alb * toon(lightAt(wp, wn, false) + vec3(0.04));
+          col = alb * toon(lightAt(wp, wn, vec4(1.0)) + vec3(0.04));
           carT = tt;
           break;
         }
@@ -732,7 +866,7 @@ void main() {
     float wpx = tz / (min(uRes.x, uRes.y) * 0.95);
     float line = 1.0 - smoothstep(0.6 * wpx, 1.4 * wpx, abs(P.y - wy));
     // Dark against the sky, a faint wet glint against dark walls.
-    vec3 wc = lum(col) > 0.1 ? vec3(0.02, 0.02, 0.04) : vec3(0.2, 0.18, 0.17) + toon(lightAt(P, vec3(0.0, 1.0, 0.0), false)) * 0.4;
+    vec3 wc = lum(col) > 0.1 ? vec3(0.02, 0.02, 0.04) : vec3(0.2, 0.18, 0.17) + toon(lightAt(P, vec3(0.0, 1.0, 0.0), vec4(1.0))) * 0.4;
     col = mix(col, wc, line * 0.85 * (1.0 - smoothstep(90.0, 150.0, tz)));
   }
 
@@ -744,8 +878,8 @@ void main() {
     vec3 streak = vec3(0.0);
     for (int s = 0; s < 2; s++) {
       for (int j = -1; j < 9; j++) {
-        vec3 lc = lampCol(float(j), float(s));
-        if (lc.r == 0.0) continue;
+        vec3 lc = lampCol(float(j), float(s)) * lampOn(float(j), float(s));
+        if (lc.r < 0.002) continue;
         vec3 e = normalize(lampPos(float(j), float(s)) - p) - r;
         float hx = abs(dot(e, right)) / 0.006;
         float vy = abs(dot(e, up)) / 0.09;
@@ -763,8 +897,8 @@ void main() {
     float side = float(s);
     for (int j = -1; j < 9; j++) {
       float k = float(j);
-      vec3 lc = lampCol(k, side);
-      if (lc.r == 0.0) continue;
+      vec3 lc = lampCol(k, side) * lampOn(k, side);
+      if (lc.r < 0.002) continue;
       vec3 L = lampPos(k, side) - CAM;
       float a = dot(L, rd);
       float hh = max(length(L - rd * a), 0.05);
@@ -800,7 +934,7 @@ void main() {
     float along = (f.y - y0) / len;
     line *= step(0.0, along) * step(along, 1.0) * along;
     vec3 P = CAM + rd * dist;
-    vec3 lit = toon(lightAt(P, normalize(CAM - P), false) * 1.3);
+    vec3 lit = toon(lightAt(P, normalize(CAM - P), vec4(1.0)) * 1.3);
     col += (vec3(0.07, 0.08, 0.1) + lit * 0.7) * line * (i == 0 ? 0.35 : i == 1 ? 0.45 : 0.4);
   }
 
@@ -825,7 +959,7 @@ void main() {
     col = mix(col, vec3(0.02, 0.02, 0.045), edge * 0.9);
   }
 
-  col = 1.0 - exp(-col * 1.3); // gentle film curve
+  col = 1.0 - exp(-col * 1.3 * uExposure); // gentle film curve
   o = vec4(col, 1.0);
 }
 `;
@@ -838,7 +972,8 @@ export const GLASS = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uScene, uFog;
 uniform vec2 uRes;
-uniform float uTime, uThick, uGrain, uMotion, uReveal;
+uniform float uTime, uThick, uGrain, uMotion, uReveal, uHalo, uRoom;
+uniform vec3 uFogTint;
 out vec4 o;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -940,13 +1075,13 @@ void main() {
     vec3 soft = blurAt(sp, max(lod, 0.001));
     col = mix(sharp, soft, smoothstep(0.0, 0.25, fog));
     vec3 heavy = textureLod(uScene, uv, 6.0).rgb;
-    vec3 fogCol = vec3(0.075, 0.085, 0.105) + vec3(lum(heavy)) * 0.35 + heavy * 0.2;
+    vec3 fogCol = uFogTint + vec3(lum(heavy)) * 0.35 + heavy * 0.2;
     // Condensation catches the light in tiny specks.
     float speck = step(0.93, hash2(floor(P / 2.0))) * 0.5;
     col = mix(col, fogCol * (1.0 + speck * 0.4), fog * 0.45);
     // Halos around bright lights, in flat rings: wider in fog.
     vec3 bl = textureLod(uScene, uv, 3.0 + fog * 2.0).rgb;
-    float hl = max(lum(bl) - 0.3, 0.0) * (0.6 + fog * 2.0);
+    float hl = max(lum(bl) - uHalo, 0.0) * (0.6 + fog * 2.0);
     float ring = floor(hl * 9.0) / 9.0;
     col += normalize(bl + 1e-3) * ring * 0.4;
     // A thin bright rim on each drop, darker inside edge: they read as lenses.
@@ -954,14 +1089,15 @@ void main() {
     // The faintest reflection of the room on the glass.
     col += vec3(0.02, 0.012, 0.008) * (1.0 - uv.y);
     // Until the street is built, just dark fogged glass; then it fades in.
-    col = mix(vec3(0.06, 0.068, 0.085) + w.z * 0.03, col, uReveal);
+    col = mix(uFogTint * 0.8 + w.z * 0.03, col, uReveal);
     // Ink line where glass meets frame.
     col = mix(col, vec3(0.02, 0.018, 0.03), 1.0 - smoothstep(0.0, 1.5 * px, -dGlass));
   } else {
     // Painted timber and plaster, lit by the street through the glass: cel steps.
-    vec3 paint = vec3(0.17, 0.16, 0.15);
-    vec3 lit = vec3(0.42, 0.34, 0.27);
-    vec3 wall = vec3(0.07, 0.05, 0.065);
+    // The room gets brighter by day (uRoom), and the lit edges take the sky's colour.
+    vec3 paint = vec3(0.17, 0.16, 0.15) * uRoom;
+    vec3 lit = mix(vec3(0.42, 0.34, 0.27), paint * 1.45 + uFogTint * 0.15, smoothstep(1.0, 2.5, uRoom));
+    vec3 wall = vec3(0.07, 0.05, 0.065) * uRoom;
     float trim = 0.032 * md;
     bool inOpen = dOpen < 0.0;
     bool inTrim = !inOpen && dOpen < trim;

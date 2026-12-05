@@ -225,4 +225,52 @@ export const TUNING = {
     /** Film grain strength. */
     grain: 0.035,
   },
+
+  // --- The street's sky moods (follows the visitor's real sky; see src/sky/) ---
+  // Each mood is a set of the scene's settings at one sun height (degrees above
+  // the horizon). The scene blends between the two either side of the real
+  // sun. Dusk and dawn have their own sets: mornings cooler, evenings warmer.
+  // Colours are [red, green, blue], roughly 0 to 1 (light can go higher).
+  //   skyTop / skyHorizon: the sky gradient. cloud: the banded low cloud.
+  //   sunGlow: the brighter patch in the cloud where the sun is (always overcast).
+  //   haze + hazeDensity: the air colour and how fast distance fades into it.
+  //   ambient: light from the whole sky. key: direct light from the sun (shadows).
+  //   fogTint: the fog on the glass. halo: how bright a light must be to get a halo.
+  //   room: how lit the room and window frame are. grain, rain (x the stir's rain), exposure.
+  sky: {
+    dusk: [
+      { alt: -12, skyTop: [0.03, 0.035, 0.08], skyHorizon: [0.2, 0.13, 0.17], cloud: [0.06, 0.05, 0.08], sunGlow: [0, 0, 0],
+        haze: [0.12, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.035, 0.05, 0.12], key: [0, 0, 0],
+        fogTint: [0.075, 0.085, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1 },
+      { alt: -6, skyTop: [0.06, 0.08, 0.19], skyHorizon: [0.3, 0.2, 0.28], cloud: [0.1, 0.09, 0.15], sunGlow: [0.3, 0.12, 0.12],
+        haze: [0.17, 0.15, 0.24], hazeDensity: 0.012, ambient: [0.08, 0.09, 0.19], key: [0.03, 0.02, 0.03],
+        fogTint: [0.1, 0.1, 0.14], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1 },
+      { alt: 3, skyTop: [0.26, 0.25, 0.32], skyHorizon: [0.66, 0.44, 0.34], cloud: [0.36, 0.3, 0.32], sunGlow: [0.75, 0.4, 0.18],
+        haze: [0.46, 0.36, 0.34], hazeDensity: 0.01, ambient: [0.3, 0.28, 0.32], key: [0.6, 0.38, 0.2],
+        fogTint: [0.3, 0.27, 0.27], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1 },
+      { alt: 20, skyTop: [0.5, 0.53, 0.58], skyHorizon: [0.64, 0.65, 0.67], cloud: [0.6, 0.62, 0.66], sunGlow: [0.22, 0.2, 0.15],
+        haze: [0.56, 0.58, 0.61], hazeDensity: 0.009, ambient: [0.7, 0.72, 0.8], key: [0.35, 0.33, 0.3],
+        fogTint: [0.45, 0.47, 0.5], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25 },
+    ],
+    dawn: [
+      { alt: -12, skyTop: [0.025, 0.035, 0.08], skyHorizon: [0.14, 0.12, 0.18], cloud: [0.05, 0.05, 0.08], sunGlow: [0, 0, 0],
+        haze: [0.1, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.03, 0.045, 0.11], key: [0, 0, 0],
+        fogTint: [0.07, 0.08, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1 },
+      { alt: -6, skyTop: [0.05, 0.08, 0.2], skyHorizon: [0.22, 0.22, 0.34], cloud: [0.08, 0.09, 0.16], sunGlow: [0.18, 0.12, 0.2],
+        haze: [0.14, 0.16, 0.26], hazeDensity: 0.012, ambient: [0.07, 0.09, 0.2], key: [0.02, 0.02, 0.04],
+        fogTint: [0.09, 0.1, 0.15], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1 },
+      { alt: 3, skyTop: [0.24, 0.27, 0.36], skyHorizon: [0.6, 0.48, 0.5], cloud: [0.32, 0.31, 0.37], sunGlow: [0.6, 0.38, 0.32],
+        haze: [0.4, 0.38, 0.42], hazeDensity: 0.01, ambient: [0.28, 0.29, 0.36], key: [0.45, 0.34, 0.28],
+        fogTint: [0.27, 0.27, 0.3], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1 },
+      { alt: 20, skyTop: [0.48, 0.53, 0.6], skyHorizon: [0.62, 0.65, 0.69], cloud: [0.58, 0.62, 0.68], sunGlow: [0.18, 0.18, 0.16],
+        haze: [0.54, 0.58, 0.63], hazeDensity: 0.009, ambient: [0.68, 0.72, 0.82], key: [0.32, 0.32, 0.31],
+        fogTint: [0.44, 0.47, 0.51], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25 },
+    ],
+    /** Moonlight at full moon, high in the sky (cool, faint; overcast). */
+    moonLight: [0.05, 0.06, 0.09],
+    /** Seconds for the scene to ease towards a new mood (so nothing ever jumps). */
+    ease: 2,
+    /** Rebuild the shadows when the sun or moon has moved this many degrees. */
+    shadowDegrees: 1,
+  },
 } as const;

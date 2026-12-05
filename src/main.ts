@@ -21,7 +21,7 @@ const debugEl = $('debug');
 
 let stir = createStir(canvas);
 // /?street is the sketch of the rainy street through a window; plain / keeps the star field.
-type Visual = { draw: (s: typeof stir.state, dt: number) => void; hold?: (seconds: number) => void };
+type Visual = { draw: (s: typeof stir.state, dt: number) => void; hold?: (seconds: number) => void; debug?: () => string[] };
 let field: Visual = (new URLSearchParams(location.search).has('street') && createStreet(canvas, useStars)) || createField(canvas);
 
 // If the street's shaders fail on this device, swap in a fresh canvas with the star field.
@@ -95,6 +95,7 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext, h: Ha
       ? `load     ${loadPercent(s.avgMs, s).toFixed(0)}% avg, ${loadPercent(s.maxMs, s).toFixed(0)}% peak (${s.timer})`
       : 'load     -',
     `audio    ${ctx.state}, ${ctx.sampleRate} Hz`,
+    ...(field.debug?.() ?? []),
   ].join('\n');
 }
 
@@ -115,6 +116,8 @@ let prevDraw = performance.now();
 function frame(now: number) {
   step(now);
   field.draw(stir.state, Math.min((now - prevDraw) / 1000, 0.1));
+  // Before the sound starts, the readout shows just the visuals.
+  if (!audioFrame && !debugEl.hidden && field.debug) debugEl.textContent = field.debug().join('\n');
   prevDraw = now;
   requestAnimationFrame(frame);
 }
