@@ -7,6 +7,7 @@ import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
 import { createField } from './field.ts';
 import { createStreet } from './street/street.ts';
+import { createSky, skyOptionsFromUrl } from './sky/sky.ts';
 import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
 import { createConductor } from './conductor.ts';
@@ -30,7 +31,17 @@ type Visual = {
   /** Small cues from the music (the street uses them; the star field doesn't). */
   music?: Music;
 };
-let field: Visual = (!new URLSearchParams(location.search).has('stars') && createStreet(canvas, useStars)) || useStarsLabel(createField(canvas));
+// Test settings from the address: ?stars, and for the street ?tz= ?time= ?speed= ?clear ?cast.
+const params = new URLSearchParams(location.search);
+let field: Visual =
+  (!params.has('stars') &&
+    createStreet(canvas, {
+      sky: createSky(skyOptionsFromUrl(params)),
+      onFail: useStars,
+      clear: params.has('clear'),
+      cast: params.has('cast'),
+    })) ||
+  useStarsLabel(createField(canvas));
 
 // If the street's shaders fail on this device, swap in a fresh canvas with the star field.
 function useStars() {

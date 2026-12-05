@@ -345,3 +345,15 @@ A code audit found the same numbers typed in two places with nothing keeping the
 - Fixed a comment that had drifted onto the wrong line.
 
 **How we know nothing changed:** the shader code the page produces is identical to before apart from comments, the debug readout gives exactly the same numbers at three test times, and the music cues and all four pages still work with no errors.
+
+## 2026-12-05: Splitting up the street (audit findings 6 and 7)
+
+The street's main file had grown to about 675 lines doing eight different jobs, and the sky quietly read the address bar the moment it loaded. Both make later changes slower and riskier: to change the fog you had to read past the car, the music and the clock.
+
+**What changed (nothing looks, sounds or behaves differently):**
+- `street.ts` is now about 280 lines that wire the parts together and run the drawing steps in order. The jobs moved to their own small files: graphics setup (`gl.ts`), the fog and wiping (`fog.ts`), the car and walker (`traffic.ts`), the music's effects (`cues.ts`), the sky as the shader sees it (`sky-light.ts`) and the sill clock (`sill-clock.ts`).
+- The sky is now made once in `main.ts` from the address (time zone, test time, speed) and handed to the street. So the music could follow the same sky later, and tests can make a sky for any place and time without touching the address bar.
+
+**New concept: "dependency injection".** Instead of a part reaching out and grabbing what it needs (like the sky reading the address itself), it's handed what it needs by whoever creates it. That makes each part easier to test and swap.
+
+**Checked:** the shader code is identical, the debug readout matches exactly at three test times, music cues still work, wiping the fog works, `?cast` still parks the car and walker, resizing rebuilds, the star field still takes over without WebGL, and all four pages load with no errors.

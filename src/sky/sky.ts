@@ -2,8 +2,9 @@
 // location prompt, no network. Knows nothing about drawing; it just says
 // where the sun and moon are and what the local clock reads.
 //
-// Testing: ?time=2026-06-21T17:30 (local time in the zone), &tz=Europe/London,
-// &speed=600 (one real second = ten sky minutes).
+// Made from options (see skyOptionsFromUrl for the test settings in the address:
+// ?time=2026-06-21T17:30 local time in the zone, &tz=Europe/London, &speed=600,
+// where one real second is ten sky minutes).
 
 import SunCalc from 'suncalc';
 import { ZONES } from './zones.ts';
@@ -37,112 +38,22 @@ export interface SkyState {
 }
 
 const DEG = 180 / Math.PI;
-const params = new URLSearchParams(location.search);
 
-// --- Where: time zone -> rough coordinates ---
-const zone = params.get('tz') ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
-const place = ZONES[zone] ?? null; // UTC, Etc/... and unknown names: no place
-
-// --- When: the clock, maybe faked and sped up ---
-const speed = Math.max(0, Number(params.get('speed') ?? 1) || 1);
-const parts = (date: Date) =>
-  Object.fromEntries(
-    new Intl.DateTimeFormat('en-GB', {
-      timeZone: zoneOrUtc(),
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    })
-      .formatToParts(date)
-      .map((p) => [p.type, p.value]),
-  );
-function zoneOrUtc() {
-  try {
-    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
-    return zone;
-  } catch {
-    return 'UTC';
-  }
-}
-/** Offset of the zone from UTC at a moment, in ms. */
-function offsetAt(ms: number) {
-  const p = parts(new Date(ms));
-  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
-}
-/** "2026-06-21T17:30" read as local time in the zone. */
-function fromLocal(text: string) {
-  const m = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?/);
-  if (!m) return Date.now();
-  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 12), +(m[5] ?? 0));
-  let ms = wall - offsetAt(wall);
-  ms = wall - offsetAt(ms); // once more, in case the guess crossed a daylight-saving change
-  return ms;
-}
-const startMs = params.get('time') ? fromLocal(params.get('time')!) : Date.now();
-const startReal = performance.now();
-const now = () => new Date(startMs + (performance.now() - startReal) * speed);
-
-function clockOf(date: Date) {
-  const p = parts(date);
-  return +p.hour + +p.minute / 60 + +p.second / 3600;
+export interface SkyOptions {
+  /** IANA time zone name, e.g. "Pacific/Auckland". */
+  zone: string;
+  /** Start at this local wall time in the zone ("2026-06-21T17:30"); omit for now. */
+  time?: string;
+  /** How fast sky time runs: 1 real, 600 = ten sky minutes per second. */
+  speed: number;
 }
 
-// --- Without a place: a simple clock sun, up at 6:30, highest at noon, down at 18:30 ---
-function fallback(clock: number) {
-  const day = (clock - 6.5) / 12; // 0 sunrise .. 1 sunset
-  const alt = day >= 0 && day <= 1 ? 50 * Math.sin(Math.PI * day) : -40 * Math.sin(Math.PI * ((clock - 18.5 + 24) % 24) / 12);
-  const bearing = 90 + ((clock - 6.5 + 24) % 24) * 15; // east at sunrise, round through north... south at noon
-  return { alt, bearing: bearing % 360, noon: 12 };
-}
-
-function compute(date: Date): Omit<SkyState, 'altPerSecond' | 'hoursPerSecond'> {
-  const clock = clockOf(date);
-  const ill = SunCalc.getMoonIllumination(date);
-  let sunAlt: number, sunBearing: number, moonAlt: number, moonBearing: number, litAngle: number, evening: number;
-  if (place) {
-    const [lat, lng] = place;
-    const sun = SunCalc.getPosition(date, lat, lng);
-    const moon = SunCalc.getMoonPosition(date, lat, lng);
-    // SunCalc measures azimuth from south, turning west. Compass bearing is from north, turning east.
-    sunAlt = sun.altitude * DEG;
-    sunBearing = (sun.azimuth * DEG + 180 + 360) % 360;
-    moonAlt = moon.altitude * DEG;
-    moonBearing = (moon.azimuth * DEG + 180 + 360) % 360;
-    // Bright side relative to straight up, anticlockwise (SunCalc's own recipe).
-    litAngle = ill.angle - moon.parallacticAngle;
-    const noon = SunCalc.getTimes(date, lat, lng).solarNoon.getTime();
-    const hourAngle = (((date.getTime() - noon) / 3.6e6) * Math.PI) / 12;
-    evening = 0.5 + 0.5 * Math.sin(hourAngle);
-  } else {
-    const s = fallback(clock);
-    sunAlt = s.alt;
-    sunBearing = s.bearing;
-    // A rough moon: it trails the sun by its phase (full moon opposite the sun).
-    const m = fallback((clock - ill.phase * 24 + 48) % 24);
-    moonAlt = m.alt;
-    moonBearing = m.bearing;
-    litAngle = ill.phase < 0.5 ? -Math.PI / 2 : Math.PI / 2;
-    evening = 0.5 + 0.5 * Math.sin(((clock - 12) * Math.PI) / 12);
-  }
+/** The test settings from the address bar, or the visitor's own zone and now. */
+export function skyOptionsFromUrl(params: URLSearchParams): SkyOptions {
   return {
-    zone,
-    lat: place?.[0] ?? null,
-    lng: place?.[1] ?? null,
-    clock,
-    sunAlt,
-    sunBearing,
-    rising: evening < 0.5 ? true : false,
-    evening,
-    moonAlt,
-    moonBearing,
-    moonLit: ill.fraction,
-    moonPhase: ill.phase,
-    moonLitAngle: litAngle,
-    date,
+    zone: params.get('tz') ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC',
+    time: params.get('time') ?? undefined,
+    speed: Math.max(0, Number(params.get('speed') ?? 1) || 1),
   };
 }
 
@@ -150,7 +61,112 @@ function compute(date: Date): Omit<SkyState, 'altPerSecond' | 'hoursPerSecond'> 
  * The sky now. Recomputed every 30 real seconds (or more often when sped up,
  * so it moves at most a few sky-minutes between updates).
  */
-export function createSky() {
+export function createSky({ zone, time, speed }: SkyOptions) {
+  // --- Where: time zone -> rough coordinates ---
+  const place = ZONES[zone] ?? null; // UTC, Etc/... and unknown names: no place
+
+  // --- When: the clock, maybe faked and sped up ---
+  const parts = (date: Date) =>
+    Object.fromEntries(
+      new Intl.DateTimeFormat('en-GB', {
+        timeZone: zoneOrUtc(),
+        hourCycle: 'h23',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      })
+        .formatToParts(date)
+        .map((p) => [p.type, p.value]),
+    );
+  function zoneOrUtc() {
+    try {
+      new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+      return zone;
+    } catch {
+      return 'UTC';
+    }
+  }
+  /** Offset of the zone from UTC at a moment, in ms. */
+  function offsetAt(ms: number) {
+    const p = parts(new Date(ms));
+    return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000;
+  }
+  /** "2026-06-21T17:30" read as local time in the zone. */
+  function fromLocal(text: string) {
+    const m = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:T(\d{1,2}):(\d{2}))?/);
+    if (!m) return Date.now();
+    const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] ?? 12), +(m[5] ?? 0));
+    let ms = wall - offsetAt(wall);
+    ms = wall - offsetAt(ms); // once more, in case the guess crossed a daylight-saving change
+    return ms;
+  }
+  const startMs = time ? fromLocal(time) : Date.now();
+  const startReal = performance.now();
+  const now = () => new Date(startMs + (performance.now() - startReal) * speed);
+
+  function clockOf(date: Date) {
+    const p = parts(date);
+    return +p.hour + +p.minute / 60 + +p.second / 3600;
+  }
+
+  // --- Without a place: a simple clock sun, up at 6:30, highest at noon, down at 18:30 ---
+  function fallback(clock: number) {
+    const day = (clock - 6.5) / 12; // 0 sunrise .. 1 sunset
+    const alt = day >= 0 && day <= 1 ? 50 * Math.sin(Math.PI * day) : -40 * Math.sin(Math.PI * ((clock - 18.5 + 24) % 24) / 12);
+    const bearing = 90 + ((clock - 6.5 + 24) % 24) * 15; // east at sunrise, round through north... south at noon
+    return { alt, bearing: bearing % 360, noon: 12 };
+  }
+
+  function compute(date: Date): Omit<SkyState, 'altPerSecond' | 'hoursPerSecond'> {
+    const clock = clockOf(date);
+    const ill = SunCalc.getMoonIllumination(date);
+    let sunAlt: number, sunBearing: number, moonAlt: number, moonBearing: number, litAngle: number, evening: number;
+    if (place) {
+      const [lat, lng] = place;
+      const sun = SunCalc.getPosition(date, lat, lng);
+      const moon = SunCalc.getMoonPosition(date, lat, lng);
+      // SunCalc measures azimuth from south, turning west. Compass bearing is from north, turning east.
+      sunAlt = sun.altitude * DEG;
+      sunBearing = (sun.azimuth * DEG + 180 + 360) % 360;
+      moonAlt = moon.altitude * DEG;
+      moonBearing = (moon.azimuth * DEG + 180 + 360) % 360;
+      // Bright side relative to straight up, anticlockwise (SunCalc's own recipe).
+      litAngle = ill.angle - moon.parallacticAngle;
+      const noon = SunCalc.getTimes(date, lat, lng).solarNoon.getTime();
+      const hourAngle = (((date.getTime() - noon) / 3.6e6) * Math.PI) / 12;
+      evening = 0.5 + 0.5 * Math.sin(hourAngle);
+    } else {
+      const s = fallback(clock);
+      sunAlt = s.alt;
+      sunBearing = s.bearing;
+      // A rough moon: it trails the sun by its phase (full moon opposite the sun).
+      const m = fallback((clock - ill.phase * 24 + 48) % 24);
+      moonAlt = m.alt;
+      moonBearing = m.bearing;
+      litAngle = ill.phase < 0.5 ? -Math.PI / 2 : Math.PI / 2;
+      evening = 0.5 + 0.5 * Math.sin(((clock - 12) * Math.PI) / 12);
+    }
+    return {
+      zone,
+      lat: place?.[0] ?? null,
+      lng: place?.[1] ?? null,
+      clock,
+      sunAlt,
+      sunBearing,
+      rising: evening < 0.5 ? true : false,
+      evening,
+      moonAlt,
+      moonBearing,
+      moonLit: ill.fraction,
+      moonPhase: ill.phase,
+      moonLitAngle: litAngle,
+      date,
+    };
+  }
+
   let state: SkyState = { ...compute(now()), altPerSecond: 0, hoursPerSecond: speed / 3600 };
   let lastReal = performance.now();
   const every = Math.min(30, Math.max(0.1, 180 / speed)); // seconds of real time
@@ -180,3 +196,5 @@ export function createSky() {
   const clock = () => clockOf(now());
   return { update, get state() { return state; }, speed, clock };
 }
+
+export type Sky = ReturnType<typeof createSky>;
