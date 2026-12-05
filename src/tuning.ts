@@ -260,34 +260,43 @@ export const TUNING = {
   //   ambient: light from the whole sky. key: direct light from the sun (shadows).
   //   fogTint: the fog on the glass. halo: how bright a light must be to get a halo.
   //   room: how lit the room and window frame are. grain, rain (x the stir's rain), exposure.
+  //   airGlow: how much lamp light hangs in the wet air (low in the small hours, for a dark sky).
   sky: {
     dusk: [
+      // True night (sun 18 degrees down, roughly 10 pm to 4 am in summer): dark and moody, the lamps do the work.
+      { alt: -18, skyTop: [0.006, 0.008, 0.02], skyHorizon: [0.035, 0.03, 0.055], cloud: [0.015, 0.015, 0.028], sunGlow: [0, 0, 0],
+        haze: [0.03, 0.03, 0.05], hazeDensity: 0.012, ambient: [0.012, 0.016, 0.04], key: [0, 0, 0],
+        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.75, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
       { alt: -12, skyTop: [0.03, 0.035, 0.08], skyHorizon: [0.2, 0.13, 0.17], cloud: [0.06, 0.05, 0.08], sunGlow: [0, 0, 0],
         haze: [0.12, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.035, 0.05, 0.12], key: [0, 0, 0],
-        fogTint: [0.075, 0.085, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1 },
+        fogTint: [0.075, 0.085, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1, airGlow: 1 },
       { alt: -6, skyTop: [0.06, 0.08, 0.19], skyHorizon: [0.3, 0.2, 0.28], cloud: [0.1, 0.09, 0.15], sunGlow: [0.3, 0.12, 0.12],
         haze: [0.17, 0.15, 0.24], hazeDensity: 0.012, ambient: [0.08, 0.09, 0.19], key: [0.03, 0.02, 0.03],
-        fogTint: [0.1, 0.1, 0.14], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1 },
+        fogTint: [0.1, 0.1, 0.14], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1, airGlow: 1 },
       { alt: 3, skyTop: [0.26, 0.25, 0.32], skyHorizon: [0.66, 0.44, 0.34], cloud: [0.36, 0.3, 0.32], sunGlow: [0.75, 0.4, 0.18],
         haze: [0.46, 0.36, 0.34], hazeDensity: 0.01, ambient: [0.3, 0.28, 0.32], key: [0.6, 0.38, 0.2],
-        fogTint: [0.3, 0.27, 0.27], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1 },
+        fogTint: [0.3, 0.27, 0.27], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1, airGlow: 1 },
       { alt: 20, skyTop: [0.5, 0.53, 0.58], skyHorizon: [0.64, 0.65, 0.67], cloud: [0.6, 0.62, 0.66], sunGlow: [0.22, 0.2, 0.15],
         haze: [0.56, 0.58, 0.61], hazeDensity: 0.009, ambient: [0.7, 0.72, 0.8], key: [0.35, 0.33, 0.3],
-        fogTint: [0.45, 0.47, 0.5], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25 },
+        fogTint: [0.45, 0.47, 0.5], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25, airGlow: 1 },
     ],
     dawn: [
+      // True night (sun 18 degrees down, roughly 10 pm to 4 am in summer): dark and moody, the lamps do the work.
+      { alt: -18, skyTop: [0.006, 0.008, 0.02], skyHorizon: [0.035, 0.03, 0.055], cloud: [0.015, 0.015, 0.028], sunGlow: [0, 0, 0],
+        haze: [0.03, 0.03, 0.05], hazeDensity: 0.012, ambient: [0.012, 0.016, 0.04], key: [0, 0, 0],
+        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.75, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
       { alt: -12, skyTop: [0.025, 0.035, 0.08], skyHorizon: [0.14, 0.12, 0.18], cloud: [0.05, 0.05, 0.08], sunGlow: [0, 0, 0],
         haze: [0.1, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.03, 0.045, 0.11], key: [0, 0, 0],
-        fogTint: [0.07, 0.08, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1 },
+        fogTint: [0.07, 0.08, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1, airGlow: 1 },
       { alt: -6, skyTop: [0.05, 0.08, 0.2], skyHorizon: [0.22, 0.22, 0.34], cloud: [0.08, 0.09, 0.16], sunGlow: [0.18, 0.12, 0.2],
         haze: [0.14, 0.16, 0.26], hazeDensity: 0.012, ambient: [0.07, 0.09, 0.2], key: [0.02, 0.02, 0.04],
-        fogTint: [0.09, 0.1, 0.15], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1 },
+        fogTint: [0.09, 0.1, 0.15], halo: 0.35, room: 1.1, grain: 0.033, rain: 1, exposure: 1, airGlow: 1 },
       { alt: 3, skyTop: [0.24, 0.27, 0.36], skyHorizon: [0.6, 0.48, 0.5], cloud: [0.32, 0.31, 0.37], sunGlow: [0.6, 0.38, 0.32],
         haze: [0.4, 0.38, 0.42], hazeDensity: 0.01, ambient: [0.28, 0.29, 0.36], key: [0.45, 0.34, 0.28],
-        fogTint: [0.27, 0.27, 0.3], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1 },
+        fogTint: [0.27, 0.27, 0.3], halo: 0.7, room: 1.8, grain: 0.03, rain: 1, exposure: 1.1, airGlow: 1 },
       { alt: 20, skyTop: [0.48, 0.53, 0.6], skyHorizon: [0.62, 0.65, 0.69], cloud: [0.58, 0.62, 0.68], sunGlow: [0.18, 0.18, 0.16],
         haze: [0.54, 0.58, 0.63], hazeDensity: 0.009, ambient: [0.68, 0.72, 0.82], key: [0.32, 0.32, 0.31],
-        fogTint: [0.44, 0.47, 0.51], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25 },
+        fogTint: [0.44, 0.47, 0.51], halo: 0.95, room: 2.6, grain: 0.025, rain: 1, exposure: 1.25, airGlow: 1 },
     ],
     /** Moonlight at full moon, high in the sky (cool, faint; overcast). */
     moonLight: [0.05, 0.06, 0.09],

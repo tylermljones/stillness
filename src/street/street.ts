@@ -594,6 +594,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     skyUniforms(scene, st);
     musicUniforms(scene);
     gl!.uniform1f(scene.u('uBreath'), breath);
+    gl!.uniform1f(scene.u('uAirGlow'), mood.mood.airGlow);
     gl!.uniform1f(scene.u('uGlassy'), glassy);
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
     gl!.uniform4f(scene.u('uCar'), car.x, car.z, car.dir, car.on ? 1 : 0);

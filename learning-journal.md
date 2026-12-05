@@ -320,3 +320,7 @@ The site still had the default favicon from Vite (the build tool). The new one m
 ## 2026-12-05: The street goes live as the main page
 
 Tyler asked to make the street the main page and push it live. `/` now shows the rainy window; the star field is still there at `/?stars`, and anyone whose device can't draw the street gets it automatically. The how-it-works page gained a short "The window" section (real sky from clock and time zone, nothing sent anywhere; the street quietly listens to the music). Phone testing (plan step 4) was skipped to go live sooner, so the first thing to watch is how phones cope.
+
+## 2026-12-05: Darker small hours
+
+Tyler, at midnight: why isn't the sky dark? The deepest night mood was a lit, overcast city sky (cloud catching street light, glowing haze, lamp light in the wet air), so it stayed murky brown. Added a fifth mood at sun 18 degrees down ("true night", roughly 10 pm to 4 am in a New Zealand summer): near-black sky, darker haze and fog, a dimmer room, and a new `airGlow` setting that cuts the lamp light hanging in the air to 40%. Evenings keep their glow and slide into it. Lamps and windows now do the work.

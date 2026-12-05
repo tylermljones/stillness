@@ -683,6 +683,7 @@ export const SCENE = COMMON + /* glsl */ `
 uniform sampler2D uShadow, uNormal, uPos, uReflCol;
 uniform float uTime, uRain, uSlant, uExposure;
 uniform float uBreath; // lamp glow in the air, breathing with the drone
+uniform float uAirGlow; // how much lamp light hangs in the air (the mood: less in the small hours)
 uniform float uGlassy; // settled: calmer, shinier puddles
 uniform vec4 uCar; // x, z, direction (+1/-1), on
 uniform vec3 uCarCol;
@@ -926,7 +927,7 @@ void main() {
   glow *= 0.035 + 0.05 * uRain;
   float gl = lum(glow);
   glow *= (gl < 0.03 ? 0.0 : gl < 0.08 ? 0.05 : gl < 0.2 ? 0.12 : gl < 0.5 ? 0.25 : 0.45) / max(gl, 1e-4);
-  col += glow + core * 1.5;
+  col += glow * uAirGlow + core * 1.5;
 
   // Rain: three layers at different distances, hidden behind anything nearer.
   for (int i = 0; i < 3; i++) {
