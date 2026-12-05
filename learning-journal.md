@@ -166,3 +166,21 @@
 **New concepts.**
 - **Dorian:** a minor mode with a raised 6th, so it's moody but not sad.
 - **Lydian:** a major mode with a raised 4th, which gives that floaty, dreamy, film-score lift.
+
+## 2026-12-05: Fading chords, and no more semitone clashes
+
+**What Tyler heard.** Still ugly, atonal moments, mostly while stirring and during chord changes.
+
+**Why (best guess, I can't hear it).** Two things:
+- The chords *slid* in pitch to the next chord over 2 to 6 seconds. Halfway through a slide, a note is between two real notes: out of tune. Stretched, that becomes a long sour smear.
+- Some chords were stacked with two notes a semitone apart (like B right under C). That grinds, especially low down. The arpeggio and glassy hits could also land a semitone off a chord note.
+
+**What changed.**
+- **Chords now fade instead of sliding.** A voice that keeps its note just carries on; a voice that moves fades its old note out while the new one fades in, over 2 to 6 seconds. Every note stays in tune the whole time.
+- **Chord spacing:** the chord voices now choose octaves so no two notes sit a semitone apart. To always have room for that, their range widened slightly (Bb2 to Ab4, was C3 to E4).
+- **Arpeggio and hits** only use the chord's notes plus key notes that aren't a semitone from any chord note. Two-note hits are never a semitone or whole tone apart.
+
+**Tested in a browser.** 300 forced chord changes: zero semitone clashes in the chords, zero clashing melody notes, the chord voices always on the right notes. Loudness the same, no errors.
+
+**New concept.**
+- **Semitone clash:** two notes right next to each other on a keyboard. Played together they beat and grind; it's the single biggest source of "wrong" sounding harmony.

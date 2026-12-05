@@ -41,8 +41,8 @@ export interface ChordChange {
   voices: number[];
   /** The drone's MIDI note: the tonic, low. */
   drone: number;
-  /** Seconds the instruments should take to glide there. */
-  glide: number;
+  /** Seconds the instruments should take to fade across. */
+  fade: number;
   keyChanged: boolean;
 }
 
@@ -53,19 +53,41 @@ function chordOn(scale: number[], degree: number): Chord {
   return { degree, pcs: [0, 2, 4, 6].map((s) => scale[(degree + s) % 7]) };
 }
 
-/** Each voice moves to the nearest note of the new chord: smooth voice leading. */
+/** True if any two notes sit a semitone (or a semitone plus an octave) apart: a grinding clash. */
+const grinds = (notes: number[]) =>
+  notes.some((a, i) => notes.some((b, j) => j > i && [1, 13].includes(Math.abs(a - b))));
+
+/**
+ * Each voice moves to the nearest note of the new chord: smooth voice leading.
+ * Spacings that grind (a semitone apart, like B under C) are avoided when possible.
+ */
 function voiceLead(prev: number[], pcs: number[], lo: number, hi: number) {
   let best: number[] = prev;
   let bestCost = Infinity;
+  // Every way of giving each voice a chord note, in any octave within range.
   for (const order of permutations(pcs)) {
-    const next = prev.map((v, i) => nearestInRange(v, order[i], lo, hi));
-    const cost = next.reduce((sum, n, i) => sum + Math.abs(n - prev[i]), 0) + Math.random() * 0.5;
-    if (new Set(next).size === next.length && cost < bestCost) {
-      best = next;
-      bestCost = cost;
+    for (const next of combos(order.map((p) => notesOf(p, lo, hi)))) {
+      const moved = next.reduce((sum, n, i) => sum + Math.abs(n - prev[i]), 0);
+      const cost = moved + (grinds(next) ? 100 : 0) + Math.random() * 0.5;
+      if (new Set(next).size === next.length && cost < bestCost) {
+        best = next;
+        bestCost = cost;
+      }
     }
   }
   return best;
+}
+
+/** Every note of pitch class p within a MIDI range. */
+function notesOf(p: number, lo: number, hi: number) {
+  const out: number[] = [];
+  for (let n = lo; n <= hi; n++) if (pc(n) === pc(p)) out.push(n);
+  return out;
+}
+
+/** Every way of picking one item from each list. */
+function combos(lists: number[][]): number[][] {
+  return lists.reduce<number[][]>((acc, list) => acc.flatMap((c) => list.map((n) => [...c, n])), [[]]);
 }
 
 function nearestInRange(from: number, target: number, lo: number, hi: number) {
@@ -138,7 +160,7 @@ export function createHarmony() {
 
     voices = voiceLead(voices, chord.pcs, T.chordLow, T.chordHigh);
     drone = nearestInRange(drone, key.tonic, 31, 42); // G1 to F#2
-    const change = { voices, drone, glide: between(T.glideMin, T.glideMax), keyChanged };
+    const change = { voices, drone, fade: between(T.fadeMin, T.fadeMax), keyChanged };
     for (const l of listeners) l(change);
   }
 
@@ -159,11 +181,17 @@ export function createHarmony() {
     onChord(listener: (c: ChordChange) => void) {
       listeners.push(listener);
     },
-    /** The notes of the current key within a MIDI range, for melodies. */
-    keyNotes(lo: number, hi: number) {
-      const set = new Set(scaleOf(key));
+    /**
+     * Notes for melodies: the chord's notes plus any key notes that don't sit a
+     * semitone from a chord note (those grind against the chord).
+     */
+    melodyNotes(lo: number, hi: number) {
       const out: number[] = [];
-      for (let n = lo; n <= hi; n++) if (set.has(pc(n))) out.push(n);
+      for (let n = lo; n <= hi; n++) {
+        const p = pc(n);
+        if (chord.pcs.includes(p) || (scaleOf(key).includes(p) && !chord.pcs.some((c) => [1, 11].includes(pc(p - c)))))
+          out.push(n);
+      }
       return out;
     },
     /** The current chord's notes within a MIDI range. */

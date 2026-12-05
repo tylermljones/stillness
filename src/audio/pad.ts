@@ -1,50 +1,94 @@
-// The chord pad and drone, as plain Web Audio so their pitch can glide.
-// (Strudel restarts each note and can't slide between pitches.)
+// The chord pad and drone, as plain Web Audio.
 //
 // Each chord voice is two slightly detuned sawtooths, all through one low-pass
 // filter (set by position, capped at 4 kHz). The drone is a sine on the tonic.
-// On each chord change, every voice glides to its new note.
+//
+// On a chord change, a voice that keeps its note just carries on. A voice that
+// moves fades its old note out while the new note fades in. (It used to slide
+// in pitch, but the slide passed through out-of-tune pitches and, stretched,
+// smeared into something ugly. Tyler chose fading.)
 
 import type { ChordChange, Harmony } from '../harmony.ts';
 import { TUNING as T } from '../tuning.ts';
 
 const freqOf = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-/** A pitch that glides: keeps track of where it is between scheduled points. */
-class Glider {
-  private from: number;
-  private to: number;
+/** A gain that fades in a straight line and knows its level at any moment. */
+class Fader {
+  readonly node: GainNode;
+  private from = 0;
+  private to = 0;
   private t0 = 0;
   private t1 = 0;
-  private params: AudioParam[];
-  constructor(params: AudioParam[], hz: number) {
-    this.params = params;
-    this.from = this.to = hz;
-    for (const p of params) p.value = hz;
+  constructor(ctx: AudioContext) {
+    this.node = new GainNode(ctx, { gain: 0 });
   }
-  /** Where the pitch is at audio time t (exponential, like the ramp itself). */
-  at(t: number) {
+  private at(t: number) {
     if (t >= this.t1) return this.to;
     if (t <= this.t0) return this.from;
-    return this.from * Math.pow(this.to / this.from, (t - this.t0) / (this.t1 - this.t0));
+    return this.from + ((this.to - this.from) * (t - this.t0)) / (this.t1 - this.t0);
   }
-  glideTo(hz: number, now: number, seconds: number) {
+  fadeTo(level: number, now: number, seconds: number) {
     const here = this.at(now);
-    for (const p of this.params) {
-      p.cancelScheduledValues(now);
-      p.setValueAtTime(here, now);
-      p.exponentialRampToValueAtTime(hz, now + seconds);
-    }
+    const g = this.node.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(here, now);
+    g.linearRampToValueAtTime(level, now + seconds);
     this.from = here;
-    this.to = hz;
+    this.to = level;
     this.t0 = now;
     this.t1 = now + seconds;
   }
 }
 
+/** One sounding note: its oscillators and the fader they go through. */
+interface Note {
+  midi: number;
+  oscs: OscillatorNode[];
+  fader: Fader;
+}
+
+/** A pad voice: plays one note at a time, fading between notes. */
+class Voice {
+  private ctx: AudioContext;
+  private dest: AudioNode;
+  private type: OscillatorType;
+  private detunes: number[];
+  private current: Note | null = null;
+  constructor(ctx: AudioContext, dest: AudioNode, type: OscillatorType, detunes: number[]) {
+    this.ctx = ctx;
+    this.dest = dest;
+    this.type = type;
+    this.detunes = detunes;
+  }
+  get midi() {
+    return this.current?.midi ?? 0;
+  }
+  play(midi: number, fade: number) {
+    if (this.current?.midi === midi) return; // same note: just keep sounding
+    const now = this.ctx.currentTime;
+    const old = this.current;
+    if (old) {
+      old.fader.fadeTo(0, now, fade);
+      for (const o of old.oscs) o.stop(now + fade + 0.05);
+      old.oscs[0].onended = () => old.fader.node.disconnect();
+    }
+    const fader = new Fader(this.ctx);
+    fader.node.connect(this.dest);
+    const oscs = this.detunes.map((detune) => {
+      const o = new OscillatorNode(this.ctx, { type: this.type, frequency: freqOf(midi), detune });
+      o.connect(fader.node);
+      o.start(now);
+      return o;
+    });
+    fader.fadeTo(1, now, fade);
+    this.current = { midi, oscs, fader };
+  }
+}
+
 export interface Pad {
   output: AudioNode;
-  /** Glide to a new chord. */
+  /** Move to a new chord. */
   change(c: ChordChange): void;
   /** Filter and levels from the live settings. Call every frame. */
   update(chordLpf: number, droneLevel: number): void;
@@ -61,16 +105,12 @@ export function createPad(ctx: AudioContext, harmony: Harmony): Pad {
   // Chord voices: two detuned sawtooths each, with a slowly breathing level.
   const voices = harmony.voices.map((midi) => {
     const level = new GainNode(ctx, { gain: T.padVoiceLevel });
-    const oscs = [-1, 1].map((side) => {
-      const o = new OscillatorNode(ctx, { type: 'sawtooth', detune: side * T.padDetuneCents });
-      o.connect(level);
-      o.start();
-      return o;
-    });
     level.connect(filter);
+    const voice = new Voice(ctx, level, 'sawtooth', [-T.padDetuneCents, T.padDetuneCents]);
+    voice.play(midi, 0.05);
     return {
       level,
-      glider: new Glider(oscs.map((o) => o.frequency), freqOf(midi)),
+      voice,
       phase: Math.random() * 6.283,
       rate: 0.03 + Math.random() * 0.05, // breaths per second
     };
@@ -78,10 +118,9 @@ export function createPad(ctx: AudioContext, harmony: Harmony): Pad {
 
   // Drone: a sine on the tonic, low.
   const droneLevel = new GainNode(ctx, { gain: 0 });
-  const droneOsc = new OscillatorNode(ctx, { type: 'sine' });
-  droneOsc.connect(droneLevel).connect(output);
-  droneOsc.start();
-  const drone = new Glider([droneOsc.frequency], freqOf(harmony.drone));
+  droneLevel.connect(output);
+  const drone = new Voice(ctx, droneLevel, 'sine', [0]);
+  drone.play(harmony.drone, 0.05);
 
   // Fade the chords in rather than switching them on.
   chordBus.gain.setTargetAtTime(1, ctx.currentTime, 2);
@@ -89,9 +128,8 @@ export function createPad(ctx: AudioContext, harmony: Harmony): Pad {
   return {
     output,
     change(c) {
-      const now = ctx.currentTime;
-      c.voices.forEach((midi, i) => voices[i]?.glider.glideTo(freqOf(midi), now, c.glide));
-      drone.glideTo(freqOf(c.drone), now, c.glide * 1.5);
+      c.voices.forEach((midi, i) => voices[i]?.voice.play(midi, c.fade));
+      drone.play(c.drone, c.fade * 1.5);
     },
     update(chordLpf, droneGain) {
       const t = ctx.currentTime;
@@ -103,8 +141,7 @@ export function createPad(ctx: AudioContext, harmony: Harmony): Pad {
       droneLevel.gain.setTargetAtTime(droneGain * T.droneScale, t, 0.3);
     },
     voiceHz() {
-      const t = ctx.currentTime;
-      return voices.map((v) => v.glider.at(t));
+      return voices.map((v) => freqOf(v.voice.midi));
     },
   };
 }

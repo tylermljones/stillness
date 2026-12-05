@@ -36,9 +36,9 @@ export function createConductor(ctx: AudioContext, harmony: Harmony, onNote?: (w
   let last = 72; // C5: where the melody line currently sits
   let next = ctx.currentTime + 1;
 
-  /** Mostly step to a nearby chord tone, sometimes a passing note from the key. */
+  /** Mostly step to a nearby chord tone, sometimes a passing note that sits well with the chord. */
   function nextNote() {
-    const pool = Math.random() < 0.75 ? harmony.chordNotes(T.arpLow, T.arpHigh) : harmony.keyNotes(T.arpLow, T.arpHigh);
+    const pool = Math.random() < 0.75 ? harmony.chordNotes(T.arpLow, T.arpHigh) : harmony.melodyNotes(T.arpLow, T.arpHigh);
     const near = pool.filter((n) => n !== last && Math.abs(n - last) <= 7);
     const choices = near.length ? near : pool;
     last = choices[Math.floor(Math.random() * choices.length)];

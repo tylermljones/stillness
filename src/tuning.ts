@@ -24,9 +24,9 @@ export const TUNING = {
   chordGapMax: 20,
   /** ...arriving up to this much sooner at full stir (0.6 = 60% faster). */
   chordStirHurry: 0.6,
-  /** Seconds each chord change takes to glide (random in this range). */
-  glideMin: 2,
-  glideMax: 6,
+  /** Seconds each chord change takes to fade from old notes to new (random in this range). */
+  fadeMin: 2,
+  fadeMax: 6,
   /** Minutes-scale: seconds between key shifts, one note at a time. */
   keyGapMin: 120,
   keyGapMax: 300,
@@ -34,9 +34,9 @@ export const TUNING = {
   modeSwapChance: 0.35,
   /** How much more often the home chord comes round than the others. */
   homeChordWeight: 3,
-  /** Range the chord voices stay in (MIDI: 48 = C3, 64 = E4). */
-  chordLow: 48,
-  chordHigh: 64,
+  /** Range the chord voices stay in (MIDI: 46 = Bb2, 68 = Ab4). Wide enough to space every chord without semitone clashes. */
+  chordLow: 46,
+  chordHigh: 68,
 
   // --- Glassy hits ---
   /** A single glassy note at a random moment, every this many seconds. */

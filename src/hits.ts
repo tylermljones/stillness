@@ -49,11 +49,13 @@ export function createHits(ctx: AudioContext, harmony: Harmony, onHit?: () => vo
     if (ctx.state !== 'running' || now < nextAt - AHEAD) return;
     if (nextAt < now) nextAt = now + AHEAD; // after a pause, don't fire a backlog
     const level = T.hitLevel * (0.7 + Math.random() * 0.3);
-    // Notes from whatever key the harmony engine is in right now.
-    const notes = harmony.keyNotes(T.hitLow, T.hitHigh);
-    glass(pick(notes), nextAt, level);
-    // Now and then, a second note a moment later: a soft dyad.
-    if (Math.random() < 0.15) glass(pick(notes), nextAt + 0.05 + Math.random() * 0.15, level * 0.7);
+    // Notes that sit well with whatever chord is playing right now.
+    const notes = harmony.melodyNotes(T.hitLow, T.hitHigh);
+    const first = pick(notes);
+    glass(first, nextAt, level);
+    // Now and then, a second note a moment later: a soft dyad (never a semitone or whole tone away).
+    const partners = notes.filter((n) => Math.abs(n - first) > 2);
+    if (partners.length && Math.random() < 0.15) glass(pick(partners), nextAt + 0.05 + Math.random() * 0.15, level * 0.7);
     onHit?.();
     nextAt += gap();
   }
