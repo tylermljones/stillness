@@ -375,3 +375,9 @@ Tyler, on his Windows PC: the street takes too long to appear and the page feels
 **Checked.** In my test browser (which draws in software, so everything is far slower than a real PC) the first picture now shows after about 5 seconds instead of about 20. The finished street, readout and sound are unchanged; the test panel still works.
 
 **New concept: "code splitting".** Splitting the page's code into pieces so the browser only downloads what it needs right now, and fetches the rest later.
+
+## 5 Dec 2026: Phone check, and calling it there
+
+Tyler opened the live site on his iPhone with the readout showing: first picture 1.9 s, full street 2.1 s, worst frame 38 ms, sound playing, sill clock right. Faster than his PC on a first visit. Tyler is happy with how it turned out and called this round of work done.
+
+Left for another day, if wanted: try an older Android phone; make the debug readout wrap on narrow screens; frame the street higher on tall portrait screens.
