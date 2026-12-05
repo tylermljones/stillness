@@ -14,15 +14,18 @@ export const TUNING = {
   /** Smoothing for where in the field you're stirring, in seconds. */
   positionSmoothing: 0.6,
 
-  // --- Chimes, set off by the wind ---
-  /** Gust above this rings the chimes... */
-  chimeOn: 0.6,
-  /** ...and they can't be set off again until gust falls below this. */
-  chimeRearm: 0.4,
-  /** How strongly they ring when set off (0 to 1). */
-  chimeBurst: 0.9,
-  /** Seconds for the ringing to fade away. */
-  chimeFade: 3,
+  // --- Hidden axes ---
+  // Each setting reads the field along its own direction, in degrees:
+  // 0 = towards the right, 90 = towards the top, 180 = left, 270 = bottom.
+  // Every visit nudges each one by up to `axisJitter` either way.
+  axes: {
+    windLevel: 80, // top is windier
+    chordFilter: 10, // right is brighter
+    windTone: 135, // up and left is airier
+    arpDensity: 45, // up and right is fuller
+    droneLevel: 250, // low is fuller
+  },
+  axisJitter: 20,
 
   // --- Stretch ---
   /** Stretch when fully stirred and when fully settled. */
@@ -35,26 +38,41 @@ export const TUNING = {
   dryStirred: 0.85,
   drySettled: 0.08,
 
-  // --- Synths ---
-  /** Filter brightness (Hz) settled and stirred. */
-  synthDark: 500,
-  synthBright: 2600,
-  /** Share of arpeggio notes that play, settled and stirred. */
-  arpSettled: 0.15,
-  arpStirred: 1,
+  // --- Chords (sawtooth) ---
+  /** Filter (Hz) at the dark and bright ends of its axis. Never above 4000. */
+  chordDark: 120,
+  chordBright: 4000,
+  /** Above 1 spends more of the field on the dark end. */
+  chordDarkBias: 1.6,
+
+  // --- Arpeggio ---
+  /** Cycles per run of 8 notes. 4 is about one note a second. */
+  arpSlow: 4,
+  /** Share of notes that play, settled and stirred (before the position axis). */
+  arpSettled: 0.25,
+  arpStirred: 0.9,
 
   // --- Wind ---
-  /** Wind filter centre (Hz), calm and gusting. */
-  windLow: 250,
-  windHigh: 1400,
-  /** Wind volume, settled (a faint breath) and at full gust. */
-  windFloor: 0.05,
-  windGust: 0.5,
+  /** Wind filter centre (Hz) at each end of its tone axis. */
+  windLow: 200,
+  windHigh: 1200,
+  /** Wind volume at each end of its axis, plus how much a gust adds. */
+  windQuiet: 0.02,
+  windLoud: 0.32,
+  windGust: 0.25,
 
   // --- Drone ---
-  droneLevel: 0.3,
-  /** Extra drone when stirring low in the field. */
-  droneBoost: 0.2,
+  droneQuiet: 0.2,
+  droneFull: 0.4,
+
+  // --- Randomness ---
+  /** Depth of the slow wander on each setting (0.25 = up to 25% either way). */
+  driftChordFilter: 0.25,
+  driftStretch: 0.15,
+  driftDry: 0.05,
+  driftWind: 0.2,
+  driftArp: 0.15,
+  driftDrone: 0.15,
 
   // --- Overall ---
   masterLevel: 0.9,

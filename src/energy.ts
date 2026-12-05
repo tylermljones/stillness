@@ -17,10 +17,6 @@ export interface StirState {
   /** Raw pointer position this frame, 0 to 1 (for the visuals). */
   px: number;
   py: number;
-  /** How likely each chime note is to play right now, 0 to 1. */
-  chimeChance: number;
-  /** False after the chimes ring, until the gust dies down. */
-  chimeArmed: boolean;
 }
 
 export function createStir(el: HTMLElement) {
@@ -33,8 +29,6 @@ export function createStir(el: HTMLElement) {
     vy: 0,
     px: 0.5,
     py: 0.5,
-    chimeChance: 0,
-    chimeArmed: true,
   };
 
   // Pointer movement since the last frame, in field widths.
@@ -85,15 +79,6 @@ export function createStir(el: HTMLElement) {
       state.x = follow(state.x, state.px, T.positionSmoothing, dt);
       state.y = follow(state.y, state.py, T.positionSmoothing, dt);
     }
-
-    // Chimes: ring when the gust crosses the line, then wait until it calms down.
-    if (state.chimeArmed && state.gust > T.chimeOn) {
-      state.chimeChance = Math.max(state.chimeChance, T.chimeBurst);
-      state.chimeArmed = false;
-    } else if (!state.chimeArmed && state.gust < T.chimeRearm) {
-      state.chimeArmed = true;
-    }
-    state.chimeChance *= Math.exp(-dt / T.chimeFade);
   }
 
   return { state, update };

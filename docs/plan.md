@@ -39,14 +39,18 @@ What energy controls:
 All synthesised. Melodic layers go through the stretch (they melt into haze beautifully). Noise layers run beside it: stretched noise just turns to mush, and they cost the phone almost nothing.
 
 **In Phase 2:**
-- **Wind:** pink noise through a moving band-pass filter, made with the browser's own audio tools rather than Strudel, so it can sweep smoothly. Follows **gust** (how hard you're stirring right now): louder and higher as you stir, a faint breath when settled, with a slow random wander so it never sits still. Pans with where you stir.
-- **Chimes, set off by the wind:** glassy FM bells (Strudel). Not an audio sidechain: Strudel schedules notes, it doesn't listen to audio. Instead gust drives both. When gust crosses 0.6 the chimes ring; they can't be set off again until gust drops below 0.4 (so it takes a fresh gust, not jitter), and they fade over a few seconds. Strudel reads the live value through `ref`.
-- **Drone:** a deep, steady sine following the chord root. The "floor", always there.
-- **Synths:** the Phase 1 chord bed and arpeggio, now darker and sparser when settled.
+- **Wind:** pink noise through a moving band-pass filter, made with the browser's own audio tools rather than Strudel, so it can sweep smoothly. Volume and tone come from position; stirring adds gusts.
+- **Chords:** sawtooth Cm7, D♭maj7, Cm7, B♭m7 in **C phrygian**. Position sets a low-pass filter from very dark (about 120 Hz) up to a 4 kHz ceiling.
+- **Arpeggio:** C phrygian, slow (about a note a second), uneven touch, the odd octave leap or doubled note.
+- **Drone:** a pedal low C that never moves. The "floor", always there.
+
+**Hidden axes.** Position in the field shapes the sound, but nothing is obvious: each setting (wind volume, chord filter, wind tone, arpeggio density, drone level) reads the field along its own slanted direction, nudged at random each visit. Roughly: top is windier, right is brighter. Exact angles live in `src/tuning.ts`.
+
+**Randomness everywhere, subtly.** Every setting slowly wanders on its own, and notes vary in loudness, pan and occasionally octave.
+
+**Tried and removed:** wind-triggered chimes (FM bells set off when a gust crossed a threshold). Far too much; they drowned everything else.
 
 **Candidates for Phase 3:** waves or breathing (deep noise swelling every 8 to 12 s), rain or droplets (sparse filtered clicks), a choir-like pad (vowel-filtered chords, use sparingly), soft crackle (optional, changes the mood a lot). Avoid synthesised birds and insects.
-
-**Zones:** stirring low in the field wakes the drone, high up makes the chimes ring stronger.
 
 **Settled is not silence.** Once settled, a slow generative layer keeps the piece alive: chords drift every minute or two, voices fade in and out, and the haze breathes. It never quite repeats. Stirring again at any point wakes it back up.
 

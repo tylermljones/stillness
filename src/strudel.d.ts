@@ -10,10 +10,14 @@ declare module '@strudel/web' {
     release(v: Value): Pattern;
     gain(v: Value): Pattern;
     pan(v: Value): Pattern;
-    fm(v: Value): Pattern;
-    fmh(v: Value): Pattern;
     degradeBy(v: Value): Pattern;
     fast(v: Value): Pattern;
+    velocity(v: Value): Pattern;
+    range(min: number, max: number): Pattern;
+    transpose(v: Value): Pattern;
+    ply(v: Value): Pattern;
+    sometimesBy(chance: Value, f: (p: Pattern) => Pattern): Pattern;
+    rarely(f: (p: Pattern) => Pattern): Pattern;
     slow(v: Value): Pattern;
     play(): Pattern;
   }
@@ -23,6 +27,10 @@ declare module '@strudel/web' {
   export function stack(...patterns: Pattern[]): Pattern;
   /** A pattern that reads a live JavaScript value each time notes are scheduled. */
   export function ref(get: () => number): Pattern;
+  /** Random value per event, 0 to 1. */
+  export const rand: Pattern;
+  /** Smooth random value, 0 to 1. */
+  export const perlin: Pattern;
   export function hush(): void;
   export function getAudioContext(): AudioContext;
   export function getSuperdoughAudioController(): {

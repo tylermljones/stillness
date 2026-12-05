@@ -71,3 +71,20 @@
 - **Equal-power crossfade:** blending two sounds along a curve rather than a straight line, so the overall loudness doesn't dip halfway.
 
 **Still to judge by ear (Tyler):** does it respond straight away, does it settle naturally, do the chimes only come with a real gust, any crackles on the iPhone 11. One known choice to revisit: a long hard stir rings the chimes once, then they fade even while you keep stirring.
+
+## 2026-12-05: Phase 2 tune-up, darker and harder to read
+
+**Tyler's feedback after trying it live.** The chimes were far too much. He wanted the field itself to shape the sound (wind volume up and down, a much darker filter on the sawtooth chords left to right, capped at 4 kHz), but with every setting on its own axis so nothing is blatantly obvious. The arpeggio was too fast and in the wrong key: try phrygian. And a subtle element of randomness on everything, for excitement.
+
+**What changed.**
+- Chimes gone.
+- Five settings now follow position, each along its own slanted direction, nudged at random every visit: wind volume (roughly top is windier), chord filter (roughly right is brighter, 120 Hz to 4 kHz, weighted dark), wind tone, arpeggio density, drone level.
+- C phrygian: chords Cm7, D♭maj7, Cm7, B♭m7, a pedal low C, and a slow arpeggio (about a note a second instead of four).
+- Every setting slowly wanders on its own; notes vary in loudness and pan, with the odd octave leap or doubled note.
+
+**Tested in a browser.** Stirring top left gave more wind and very dark chords (about 210 Hz); bottom right gave less wind and brighter chords (about 1000 Hz). Across 30 random spots the chord filter stayed between about 300 and 1750 Hz, well under the 4 kHz cap. Held still, the values drifted gently. Settled after about 70 s as before. No errors.
+
+**New concepts.**
+- **Modes and phrygian:** a mode is a scale's starting point. Phrygian is the minor scale with its second note lowered a half step (D♭ in C), which gives that dark, slightly Spanish or Middle Eastern tension.
+- **Projecting onto an axis:** measuring how far a point is along a chosen direction, like reading its shadow on a slanted ruler. That's how each setting gets its own hidden direction across the field.
+- **Smooth noise:** randomness that changes gradually instead of jumping, made here from two slow waves that never line up.

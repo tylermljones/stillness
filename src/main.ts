@@ -98,8 +98,9 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext) {
   return [
     `energy   ${f(st.energy)}`,
     `gust     ${f(st.gust)}`,
-    `chimes   ${f(live.chimeChance)}${st.chimeArmed ? '' : ' (waiting for calm)'}`,
     `where    x ${f(st.x)}  y ${f(st.y)}`,
+    `axes     wind ${f(live.axes.windLevel)}  chords ${f(live.axes.chordFilter)}  tone ${f(live.axes.windTone)}  arp ${f(live.axes.arpDensity)}  drone ${f(live.axes.droneLevel)}`,
+    `chords   ${Math.round(live.chordLpf)} Hz   arp ${f(live.arpChance)}   drone ${f(live.droneGain)}`,
     `stretch  ${live.stretch.toFixed(1)}x`,
     `dry/wet  ${f(live.dry)} / ${f(1 - live.dry)}`,
     `wind     ${Math.round(live.windFreq)} Hz, ${f(live.windGain)}`,
