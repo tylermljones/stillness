@@ -96,8 +96,16 @@ export const TUNING = {
   padBreath: 0.15,
 
   // --- Arpeggio ---
-  /** Seconds between notes. */
+  /** Seconds between notes while stirred (the pulse)... */
   arpBeat: 2,
+  /** ...whose tempo swells by up to this much (0.15 = 15%) over about this many seconds... */
+  arpBreath: 0.15,
+  arpBreathSeconds: 40,
+  /** ...and each note lands up to this much early or late (0.08 = 8% of a beat). */
+  arpJitter: 0.08,
+  /** Settled, there's no pulse: each note comes after its own random gap, in seconds. */
+  arpFreeMin: 1.5,
+  arpFreeMax: 5,
   arpLevel: 0.24,
   /** Range the melody moves in (MIDI: 72 = C5, 84 = C6). */
   arpLow: 72,

@@ -1,6 +1,7 @@
 // The conductor: decides when arpeggio notes play and which ones, then plays
 // them through Strudel's synth (`superdough`). Off Strudel's grid, so the
-// notes can follow the harmony engine and (soon) loosen in time.
+// notes can follow the harmony engine and loosen in time: a breathing pulse
+// while stirred, dissolving into free time (no beat at all) as it settles.
 
 import { superdough } from '@strudel/web';
 import type { Harmony } from './harmony.ts';
@@ -35,6 +36,16 @@ function play(midi: number, when: number, velocity: number) {
 export function createConductor(ctx: AudioContext, harmony: Harmony, onNote?: (when: number) => void) {
   let last = 72; // C5: where the melody line currently sits
   let next = ctx.currentTime + 1;
+  const breathPeriod = T.arpBreathSeconds * (0.8 + Math.random() * 0.4);
+  const breathStart = Math.random() * 6.283;
+
+  /** Seconds until the next note: a pulse when stirred, free when settled, blended by looseness. */
+  function gap(at: number) {
+    const breath = 1 + T.arpBreath * Math.sin((at * 6.283) / breathPeriod + breathStart);
+    const pulse = T.arpBeat * breath * (1 + (Math.random() * 2 - 1) * T.arpJitter);
+    const free = T.arpFreeMin + Math.random() * (T.arpFreeMax - T.arpFreeMin);
+    return pulse + (free - pulse) * live.looseness;
+  }
 
   /** Mostly step to a nearby chord tone, sometimes a passing note that sits well with the chord. */
   function nextNote() {
@@ -51,15 +62,16 @@ export function createConductor(ctx: AudioContext, harmony: Harmony, onNote?: (w
     const now = ctx.currentTime;
     if (next < now) next = now + AHEAD; // after a pause, don't rush to catch up
     while (next < now + AHEAD * 2) {
+      const step = gap(next);
       if (Math.random() < live.arpChance) {
         const note = nextNote() + (Math.random() < T.arpLeapChance ? 12 : 0);
         const velocity = 0.6 + Math.random() * 0.4;
         play(note, next, velocity);
-        // Now and then, the same note again half a beat later.
-        if (Math.random() < T.arpDoubleChance) play(note, next + T.arpBeat / 2, velocity * 0.8);
+        // Now and then, the same note again halfway to the next one.
+        if (Math.random() < T.arpDoubleChance) play(note, next + step / 2, velocity * 0.8);
         onNote?.(next);
       }
-      next += T.arpBeat;
+      next += step;
     }
   }
 

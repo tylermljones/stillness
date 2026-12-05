@@ -88,6 +88,8 @@ export const live = {
   windFreq: T.windLow as number,
   windGain: T.windQuiet as number,
   windPan: 0,
+  /** 0 = stirred (a pulse), 1 = settled (free time, no beat). */
+  looseness: 0,
   /** Where the stir sits on each hidden axis (for the debug readout). */
   axes: Object.fromEntries(Object.keys(T.axes).map((k) => [k, 0])) as Record<AxisName, number>,
 };
@@ -99,6 +101,7 @@ export function updateMapping(s: StirState) {
   for (const k of Object.keys(live.axes) as AxisName[]) live.axes[k] = landscape(s, k, t);
   const ax = live.axes;
 
+  live.looseness = 1 - e;
   live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + drift('stretch'));
   live.dry = clamp01(lerp(T.drySettled, T.dryStirred, e) + drift('dry'));
 
