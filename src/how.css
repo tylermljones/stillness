@@ -1,0 +1,79 @@
+/* The "how it works" page. Same palette as the field, but a page you can scroll. */
+:root {
+  --bone: #e9e4da;
+  --night: #030304;
+  --amber: #e0a240;
+  --dim: #8a857c;
+  color-scheme: dark;
+  font-family: 'Fragment Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
+  background: var(--night);
+  color: var(--bone);
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: max(2.5rem, env(safe-area-inset-top)) 1.5rem 4rem;
+  line-height: 1.7;
+}
+
+h1 {
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+  margin: 3rem 0 1.5rem;
+}
+
+h2 {
+  font-size: 0.85rem;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  text-transform: lowercase;
+  color: var(--amber);
+  margin: 2.75rem 0 0.5rem;
+}
+
+p,
+li {
+  color: var(--dim);
+}
+
+.lede {
+  color: var(--bone);
+}
+
+ul {
+  padding-left: 1.2rem;
+}
+
+a {
+  color: var(--bone);
+  text-underline-offset: 0.25em;
+}
+
+a:hover,
+a:focus-visible {
+  color: var(--amber);
+}
+
+.back a {
+  color: var(--dim);
+  text-decoration: none;
+}
+
+.back a:hover,
+.back a:focus-visible {
+  color: var(--bone);
+}
+
+footer {
+  margin-top: 4rem;
+  padding-top: 1rem;
+  border-top: 1px solid #2a2926;
+  font-size: 0.8rem;
+}
