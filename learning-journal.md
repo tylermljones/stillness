@@ -324,3 +324,7 @@ Tyler asked to make the street the main page and push it live. `/` now shows the
 ## 2026-12-05: Darker small hours
 
 Tyler, at midnight: why isn't the sky dark? The deepest night mood was a lit, overcast city sky (cloud catching street light, glowing haze, lamp light in the wet air), so it stayed murky brown. Added a fifth mood at sun 18 degrees down ("true night", roughly 10 pm to 4 am in a New Zealand summer): near-black sky, darker haze and fog, a dimmer room and window frame (room 0.65; the lit edges and sill now dim with it too), and a new `airGlow` setting that cuts the lamp light hanging in the air to 40%. Evenings keep their glow and slide into it. Lamps and windows now do the work.
+
+## 2026-12-05: Rain no longer falls upwards
+
+Tyler noticed the rain sometimes running upwards. Cause: the rain's position was "time since the page opened × speed", and the speed rose with a gust and eased back after. After a few minutes that time is large, so even a small drop in speed pulled the result backwards fast: the rain shot upwards for a moment whenever a gust died down. Now the page keeps a running total of how far the rain has fallen and only ever adds to it (a gust just adds faster). Also made each streak brightest at its bottom end, the leading edge, so it reads as falling rather than rising.

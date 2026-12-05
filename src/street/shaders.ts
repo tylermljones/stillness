@@ -682,6 +682,7 @@ void main() {
 export const SCENE = COMMON + /* glsl */ `
 uniform sampler2D uShadow, uNormal, uPos, uReflCol;
 uniform float uTime, uRain, uSlant, uExposure;
+uniform float uFall; // how far the rain has fallen: only ever grows, so rain never runs backwards
 uniform float uBreath; // lamp glow in the air, breathing with the drone
 uniform float uAirGlow; // how much lamp light hangs in the air (the mood: less in the small hours)
 uniform float uGlassy; // settled: calmer, shinier puddles
@@ -937,7 +938,7 @@ void main() {
     vec2 uv = gl_FragCoord.xy / uRes.y;
     vec2 q = uv * vec2(scale, scale * 0.22);
     q.x += uv.y * scale * uSlant;
-    q.y += uTime * (i == 0 ? 2.2 : i == 1 ? 1.6 : 1.1) * (1.0 + uSlant);
+    q.y += uFall * (i == 0 ? 2.2 : i == 1 ? 1.6 : 1.1);
     vec2 c = floor(q);
     vec2 f = fract(q);
     float h = hash2(c + float(i) * 17.0);
@@ -948,7 +949,7 @@ void main() {
     float wpx = uRes.y / scale; // pixels per cell across
     float line = 1.0 - smoothstep(0.4, 1.1, abs(f.x - x0) * wpx);
     float along = (f.y - y0) / len;
-    line *= step(0.0, along) * step(along, 1.0) * along;
+    line *= step(0.0, along) * step(along, 1.0) * (1.0 - along);
     vec3 P = CAM + rd * dist;
     vec3 lit = toon(lightAt(P, normalize(CAM - P), vec4(1.0)) * 1.3);
     col += (vec3(0.07, 0.08, 0.1) + lit * 0.7) * line * (i == 0 ? 0.35 : i == 1 ? 0.45 : 0.4);

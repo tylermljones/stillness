@@ -541,6 +541,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   let time = 0;
   let rain = T.rainSettled;
   let slant = 0;
+  let fall = 0; // the rain's fall so far: speeds up with a gust, never goes back
   const bindTex = (prog: Program, name: string, unit: number, t: WebGLTexture) => {
     gl!.activeTexture(gl!.TEXTURE0 + unit);
     gl!.bindTexture(gl!.TEXTURE_2D, t);
@@ -556,6 +557,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     const target = T.rainSettled + (T.rainStirred - T.rainSettled) * s.energy;
     rain += (target - rain) * Math.min(1, dt / 3);
     slant += (s.gust * T.rainSlant * Math.sign(s.vx || 1) - slant) * Math.min(1, dt / 1.5);
+    fall = (fall + (reduceMotion ? dt * 0.3 : dt) * (1 + Math.abs(slant))) % 10000;
 
     if (dt > 0) stats.fps += (1 / dt - stats.fps) * 0.05;
 
@@ -597,6 +599,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.uniform1f(scene.u('uAirGlow'), mood.mood.airGlow);
     gl!.uniform1f(scene.u('uGlassy'), glassy);
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
+    gl!.uniform1f(scene.u('uFall'), fall);
     gl!.uniform4f(scene.u('uCar'), car.x, car.z, car.dir, car.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uCarCol'), car.colour);
     gl!.uniform4f(scene.u('uWalker'), walker.x, walker.z, walker.dir, walker.on ? 1 : 0);
