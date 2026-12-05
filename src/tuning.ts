@@ -266,7 +266,7 @@ export const TUNING = {
       // True night (sun 18 degrees down, roughly 10 pm to 4 am in summer): dark and moody, the lamps do the work.
       { alt: -18, skyTop: [0.006, 0.008, 0.02], skyHorizon: [0.035, 0.03, 0.055], cloud: [0.015, 0.015, 0.028], sunGlow: [0, 0, 0],
         haze: [0.03, 0.03, 0.05], hazeDensity: 0.012, ambient: [0.012, 0.016, 0.04], key: [0, 0, 0],
-        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.75, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
+        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.65, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
       { alt: -12, skyTop: [0.03, 0.035, 0.08], skyHorizon: [0.2, 0.13, 0.17], cloud: [0.06, 0.05, 0.08], sunGlow: [0, 0, 0],
         haze: [0.12, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.035, 0.05, 0.12], key: [0, 0, 0],
         fogTint: [0.075, 0.085, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1, airGlow: 1 },
@@ -284,7 +284,7 @@ export const TUNING = {
       // True night (sun 18 degrees down, roughly 10 pm to 4 am in summer): dark and moody, the lamps do the work.
       { alt: -18, skyTop: [0.006, 0.008, 0.02], skyHorizon: [0.035, 0.03, 0.055], cloud: [0.015, 0.015, 0.028], sunGlow: [0, 0, 0],
         haze: [0.03, 0.03, 0.05], hazeDensity: 0.012, ambient: [0.012, 0.016, 0.04], key: [0, 0, 0],
-        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.75, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
+        fogTint: [0.03, 0.034, 0.048], halo: 0.3, room: 0.65, grain: 0.035, rain: 1, exposure: 0.85, airGlow: 0.4 },
       { alt: -12, skyTop: [0.025, 0.035, 0.08], skyHorizon: [0.14, 0.12, 0.18], cloud: [0.05, 0.05, 0.08], sunGlow: [0, 0, 0],
         haze: [0.1, 0.1, 0.15], hazeDensity: 0.012, ambient: [0.03, 0.045, 0.11], key: [0, 0, 0],
         fogTint: [0.07, 0.08, 0.105], halo: 0.3, room: 1, grain: 0.035, rain: 1, exposure: 1, airGlow: 1 },

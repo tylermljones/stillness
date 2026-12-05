@@ -1132,7 +1132,7 @@ void main() {
     // Painted timber and plaster, lit by the street through the glass: cel steps.
     // The room gets brighter by day (uRoom), and the lit edges take the sky's colour.
     vec3 paint = vec3(0.17, 0.16, 0.15) * uRoom;
-    vec3 lit = mix(vec3(0.42, 0.34, 0.27), paint * 1.45 + uFogTint * 0.15, smoothstep(1.0, 2.5, uRoom));
+    vec3 lit = mix(vec3(0.42, 0.34, 0.27) * min(uRoom, 1.0), paint * 1.45 + uFogTint * 0.15, smoothstep(1.0, 2.5, uRoom));
     vec3 wall = vec3(0.07, 0.05, 0.065) * uRoom;
     float trim = 0.032 * md;
     bool inOpen = dOpen < 0.0;
@@ -1144,7 +1144,7 @@ void main() {
       bool top = P.y > sillFront;
       col = top ? mix(paint, lit, 0.75) : paint * 0.8;
       // Light from the window pools on the sill top near the glass.
-      if (top) col += vec3(0.08, 0.05, 0.03) * step(sillTop - 0.012 * md, P.y);
+      if (top) col += vec3(0.08, 0.05, 0.03) * min(uRoom, 1.0) * step(sillTop - 0.012 * md, P.y);
       float e = min(min(abs(P.y - sillTop), abs(P.y - sillFront)), abs(P.y - sillBot));
       e = min(e, min(abs(P.x - (lo.x - trim * 1.6)), abs(P.x - (hi.x + trim * 1.6))));
       col = mix(col, vec3(0.02, 0.018, 0.03), 1.0 - smoothstep(0.0, 1.6 * px, e));
