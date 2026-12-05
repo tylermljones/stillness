@@ -4,7 +4,9 @@ A monthly browser audio installation at stillness.jnsy.studio. Every sound is sy
 
 An interactive ambient generator: stir the field to wake the sound, stop and it settles into an evolving haze. See `docs/plan.md` for the design and build plan.
 
-The code here is still **Phase 1** (passed): a throwaway go/no-go test page. Strudel synths play into our own live paulstretch-style stretch (an AudioWorklet), so we can check phones can stretch live without crackling.
+**Phase 2 (in progress): the stir.** Open the site, tap enter, and move the mouse or a finger through the field. Press **D** (or tap with three fingers) for a debug readout. Tuning numbers live in `src/tuning.ts`.
+
+The Phase 1 go/no-go test page (passed) lives on at `/test.html` for diagnosing phones. The notes below are about that page. Strudel synths play into our own live paulstretch-style stretch (an AudioWorklet), so we can check phones can stretch live without crackling.
 
 ## Run it
 

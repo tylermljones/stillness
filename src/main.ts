@@ -1,197 +1,136 @@
-import './style.css';
-import {
-  initStrudel,
-  initAudio,
-  note,
-  stack,
-  hush,
-  getAudioContext,
-  getSuperdoughAudioController,
-} from '@strudel/web';
-// `?worker&url` makes Vite bundle the worklet as its own file and give us its address.
-import stretchWorkletUrl from './stretch-worklet.ts?worker&url';
+// stillness: stir the field to wake the sound; stop, and it settles.
+
+import './field.css';
+import { startEngine, type StretchStats } from './audio/engine.ts';
+import { createWind } from './audio/wind.ts';
+import { createStir } from './energy.ts';
+import { createField } from './field.ts';
+import { live, updateMapping } from './mapping.ts';
+import { piece } from './patterns.ts';
+import { TUNING as T } from './tuning.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-
+const canvas = $<HTMLCanvasElement>('field');
+const intro = $('intro');
 const enterBtn = $<HTMLButtonElement>('enter');
-const errorEl = $<HTMLParagraphElement>('error');
-const controls = $<HTMLElement>('controls');
-const stretchIn = $<HTMLInputElement>('stretch');
-const stretchOut = $<HTMLOutputElement>('stretch-out');
-const windowSel = $<HTMLSelectElement>('window');
-const layersSel = $<HTMLSelectElement>('layers');
-const toggleBtn = $<HTMLButtonElement>('toggle');
-const blockEl = $('block');
-const loadEl = $('load');
-const dropoutsEl = $('dropouts');
-const inMeter = $<HTMLMeterElement>('in-meter');
-const outMeter = $<HTMLMeterElement>('out-meter');
-const behindEl = $('behind');
-const audioEl = $('audio');
+const errorEl = $('error');
+const debugEl = $('debug');
 
-// Synths only: no samples, nothing recorded. A slow chord bed plus a soft arpeggio.
-function pattern() {
-  return stack(
-    note('<[c3,g3,bb3,d4] [ab2,eb3,g3,c4] [f2,c3,eb3,g3] [g2,d3,f3,bb3]>')
-      .s('sawtooth')
-      .lpf(900)
-      .attack(0.3)
-      .release(1.2)
-      .gain(0.22),
-    note('c5 eb5 g5 bb5 d6 bb5 g5 eb5')
-      .s('triangle')
-      .decay(0.18)
-      .sustain(0)
-      .gain(0.3),
-    note('<c2 ab1 f1 g1>').s('sine').gain(0.35),
-  );
-}
-
-// Slider 0..1 maps to 1x..200x on a curve, and the very top holds still.
-function stretchFor(v: number) {
-  return v >= 0.995 ? Infinity : Math.pow(200, v);
-}
-
-function fail(msg: string) {
-  errorEl.textContent = msg;
-  errorEl.hidden = false;
-}
+const stir = createStir(canvas);
+const field = createField(canvas);
 
 async function enter() {
   enterBtn.disabled = true;
   try {
-    if (!window.isSecureContext || typeof AudioWorkletNode === 'undefined') {
-      throw new Error(
-        'This browser blocks AudioWorklets here. The page needs to be opened over https (or on localhost).',
-      );
-    }
+    const { ctx, strudelOut, stretch } = await startEngine();
 
-    // iOS: play even with the silent switch on, where supported (Safari 16.4+).
-    const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
-
-    // We make the audio context and hand it to Strudel. Strudel 1.4's start-up
-    // closes whatever context already exists, even the one it's about to reuse,
-    // so nothing may call getAudioContext() before initStrudel().
-    // Resume inside the tap itself, before any await, or iOS keeps it silent.
-    const ctx = new AudioContext();
-    const resumed = ctx.resume();
-    await Promise.all([
-      resumed,
-      initStrudel({ audioContext: ctx }),
-      ctx.audioWorklet.addModule(stretchWorkletUrl),
-    ]);
-    if (getAudioContext() !== ctx) throw new Error('Strudel is using a different audio context');
-    // Load Strudel's own effect worklets now rather than on the next mouse press.
-    await initAudio();
-
-    const stretch = new AudioWorkletNode(ctx, 'stretch', {
-      numberOfInputs: 1,
-      numberOfOutputs: 1,
-      outputChannelCount: [2],
+    //  Strudel ─┬─ dry ───────────────┐
+    //           └─ stretch ─ wet ─────┤
+    //  wind ──────────────────────────┼─ master ─ limiter ─ meter ─ speakers
+    const dry = new GainNode(ctx, { gain: 0 });
+    const wet = new GainNode(ctx, { gain: 0 });
+    const master = new GainNode(ctx, { gain: 0 });
+    const limiter = new DynamicsCompressorNode(ctx, {
+      threshold: -6,
+      knee: 6,
+      ratio: 12,
+      attack: 0.003,
+      release: 0.25,
     });
-    const analyser = new AnalyserNode(ctx, { fftSize: 2048 });
+    const meter = new AnalyserNode(ctx, { fftSize: 1024 });
+    const wind = createWind(ctx);
 
-    // The tap: Strudel's final output normally goes straight to the speakers.
-    // Unplug it and send it through our stretch instead.
-    const strudelOut = getSuperdoughAudioController().output.destinationGain;
-    strudelOut.disconnect();
-    strudelOut.connect(stretch);
-    stretch.connect(analyser);
-    analyser.connect(ctx.destination);
+    strudelOut.connect(dry).connect(master);
+    strudelOut.connect(stretch).connect(wet).connect(master);
+    wind.output.connect(master);
+    master.connect(limiter).connect(meter).connect(ctx.destination);
 
-    pattern().play();
+    // Fade in gently rather than starting with a thump.
+    master.gain.setTargetAtTime(T.masterLevel, ctx.currentTime, 1.2);
 
-    wireControls(stretch);
-    watch(ctx, stretch, analyser);
-    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stretch, analyser };
+    stretch.port.postMessage({ windowSize: T.stretchSlice, layers: T.stretchLayers });
+    piece().play();
 
-    enterBtn.hidden = true;
-    controls.hidden = false;
+    let stats: StretchStats | null = null;
+    stretch.port.onmessage = (e: MessageEvent<StretchStats>) => (stats = e.data);
+
+    let lastStretch = 0;
+    let lastSent = 0;
+    const meterBuf = new Float32Array(meter.fftSize);
+
+    audioFrame = (dt, now) => {
+      updateMapping(stir.state);
+
+      // Equal-power blend, so the level doesn't dip in the middle.
+      const t = ctx.currentTime;
+      dry.gain.setTargetAtTime(Math.sin((live.dry * Math.PI) / 2), t, 0.1);
+      wet.gain.setTargetAtTime(Math.cos((live.dry * Math.PI) / 2), t, 0.1);
+      wind.set(live.windFreq, live.windGain, live.windPan, dt);
+
+      // The stretch only needs an update when it has changed by a few percent.
+      if (now - lastSent > 50 && Math.abs(Math.log(live.stretch / (lastStretch || 1))) > 0.02) {
+        stretch.port.postMessage({ stretch: live.stretch });
+        lastStretch = live.stretch;
+        lastSent = now;
+      }
+
+      if (!debugEl.hidden) {
+        meter.getFloatTimeDomainData(meterBuf);
+        let sq = 0;
+        for (const v of meterBuf) sq += v * v;
+        debugEl.textContent = debugText(Math.sqrt(sq / meterBuf.length), stats, ctx);
+      }
+    };
+
+    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stir: stir.state, live };
+    intro.hidden = true;
   } catch (err) {
     console.error(err);
-    fail(err instanceof Error ? err.message : String(err));
+    errorEl.textContent = err instanceof Error ? err.message : String(err);
+    errorEl.hidden = false;
     enterBtn.disabled = false;
   }
 }
 
-function wireControls(node: AudioWorkletNode) {
-  const sendStretch = () => {
-    const s = stretchFor(Number(stretchIn.value));
-    stretchOut.textContent = s === Infinity ? 'hold' : `${s.toFixed(1)}x`;
-    node.port.postMessage({ stretch: s });
-  };
-  stretchIn.addEventListener('input', sendStretch);
-  windowSel.addEventListener('change', () =>
-    node.port.postMessage({ windowSize: Number(windowSel.value) }),
-  );
-  layersSel.addEventListener('change', () =>
-    node.port.postMessage({ layers: Number(layersSel.value) }),
-  );
-
-  let playing = true;
-  toggleBtn.addEventListener('click', () => {
-    playing = !playing;
-    if (playing) pattern().play();
-    else hush();
-    toggleBtn.textContent = playing ? 'stop synths' : 'start synths';
-  });
-
-  sendStretch();
+function debugText(out: number, s: StretchStats | null, ctx: AudioContext) {
+  const st = stir.state;
+  const f = (v: number) => v.toFixed(2);
+  return [
+    `energy   ${f(st.energy)}`,
+    `gust     ${f(st.gust)}`,
+    `chimes   ${f(live.chimeChance)}${st.chimeArmed ? '' : ' (waiting for calm)'}`,
+    `where    x ${f(st.x)}  y ${f(st.y)}`,
+    `stretch  ${live.stretch.toFixed(1)}x`,
+    `dry/wet  ${f(live.dry)} / ${f(1 - live.dry)}`,
+    `wind     ${Math.round(live.windFreq)} Hz, ${f(live.windGain)}`,
+    `output   ${out.toFixed(3)}`,
+    s
+      ? `load     ${((s.avgMs / s.budgetMs) * 100).toFixed(0)}% avg, ${((s.maxMs / s.budgetMs) * 100).toFixed(0)}% peak (${s.timer})`
+      : 'load     -',
+    `audio    ${ctx.state}, ${ctx.sampleRate} Hz`,
+  ].join('\n');
 }
 
-interface Stats {
-  avgMs: number;
-  maxMs: number;
-  budgetMs: number;
-  inRms: number;
-  outRms: number;
-  behindSec: number;
-  holding: boolean;
-  timer: string;
+// One loop drives the stir, the sound settings and the visuals.
+let audioFrame: ((dt: number, now: number) => void) | null = null;
+let prev = performance.now();
+function frame(now: number) {
+  const dt = (now - prev) / 1000;
+  prev = now;
+  stir.update(dt);
+  audioFrame?.(Math.min(dt, 0.1), now);
+  field.draw(stir.state, Math.min(dt, 0.1));
+  requestAnimationFrame(frame);
 }
+requestAnimationFrame(frame);
 
-function watch(ctx: AudioContext, node: AudioWorkletNode, analyser: AnalyserNode) {
-  // Peak load over the last few seconds, so a single bad block stays visible.
-  let recentPeaks: number[] = [];
-  const dropoutsAtStart =
-    (ctx as { playbackStats?: { underrunEvents: number } }).playbackStats?.underrunEvents ?? 0;
-
-  node.port.onmessage = (e: MessageEvent<Stats>) => {
-    const s = e.data;
-    recentPeaks.push(s.maxMs);
-    if (recentPeaks.length > 12) recentPeaks.shift();
-    const peak = Math.max(...recentPeaks);
-    const peakPct = (peak / s.budgetMs) * 100;
-    blockEl.textContent = `avg ${s.avgMs.toFixed(3)} ms, peak ${peak.toFixed(3)} ms (budget ${s.budgetMs.toFixed(2)} ms)`;
-    loadEl.textContent = `${((s.avgMs / s.budgetMs) * 100).toFixed(0)}% avg, ${peakPct.toFixed(0)}% peak`;
-    loadEl.className = peakPct > 70 ? 'bad' : peakPct > 40 ? 'warn' : 'ok';
-    inMeter.value = s.inRms;
-    behindEl.textContent = s.holding
-      ? 'holding a frozen moment'
-      : `${s.behindSec.toFixed(1)} s behind live`;
-    // Chrome counts real audio dropouts for us. Other browsers: listen for crackles.
-    const stats = (ctx as { playbackStats?: { underrunEvents: number; underrunDuration: number } })
-      .playbackStats;
-    if (stats) {
-      const n = stats.underrunEvents - dropoutsAtStart;
-      dropoutsEl.textContent = `${n} since enter (${(stats.underrunDuration * 1000).toFixed(0)} ms total)`;
-      dropoutsEl.className = n > 0 ? 'bad' : 'ok';
-    } else {
-      dropoutsEl.textContent = 'not reported here, listen for crackles';
-    }
-    audioEl.textContent = `${ctx.state}, ${ctx.sampleRate} Hz, timer: ${s.timer}`;
-  };
-
-  const buf = new Float32Array(analyser.fftSize);
-  const tick = () => {
-    analyser.getFloatTimeDomainData(buf);
-    let sq = 0;
-    for (const v of buf) sq += v * v;
-    outMeter.value = Math.sqrt(sq / buf.length);
-    requestAnimationFrame(tick);
-  };
-  tick();
-}
+// Debug readout: press D, or tap with three fingers.
+const toggleDebug = () => (debugEl.hidden = !debugEl.hidden);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'd' || e.key === 'D') toggleDebug();
+});
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 3) toggleDebug();
+});
 
 enterBtn.addEventListener('click', enter);

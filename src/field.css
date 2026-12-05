@@ -1,0 +1,88 @@
+/* The field. Placeholder styling: real visual design is Phase 4. */
+:root {
+  --bone: #e9e4da;
+  --night: #030304;
+  --amber: #e0a240;
+  --dim: #8a857c;
+  color-scheme: dark;
+  font-family: 'Fragment Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 15px;
+  background: var(--night);
+  color: var(--bone);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+#field {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none; /* so dragging stirs rather than scrolls */
+  cursor: crosshair;
+}
+
+#intro {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  text-align: center;
+  gap: 0.5rem;
+  padding: 2rem;
+  background: rgba(3, 3, 4, 0.6);
+}
+
+#intro[hidden] {
+  display: none;
+}
+
+h1 {
+  font-size: 1.1rem;
+  font-weight: 400;
+  letter-spacing: 0.2em;
+}
+
+#intro p {
+  color: var(--dim);
+  line-height: 1.6;
+}
+
+#enter {
+  font: inherit;
+  margin: 1.5rem 0 0.5rem;
+  padding: 0.9rem 2.5rem;
+  color: var(--amber);
+  background: transparent;
+  border: 1px solid var(--amber);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.error {
+  color: var(--amber);
+  max-width: 28rem;
+}
+
+#debug {
+  position: fixed;
+  top: max(0.75rem, env(safe-area-inset-top));
+  left: 0.75rem;
+  margin: 0;
+  padding: 0.6rem 0.8rem;
+  font: inherit;
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--bone);
+  background: rgba(3, 3, 4, 0.75);
+  pointer-events: none;
+  white-space: pre;
+}

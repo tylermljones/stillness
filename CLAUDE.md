@@ -8,6 +8,9 @@ The design and build plan is `docs/plan.md` (the original was lost, so keep it c
 - Vite + plain TypeScript, no framework.
 - `@strudel/web` for patterns, **synths only**: no sample packs, no audio files, nothing recorded.
 - Our own paulstretch-style stretch in `src/stretch-worklet.ts` (AudioWorklet, hand-written FFT, no extra deps).
+- Two pages: `index.html` + `src/main.ts` is the field; `test.html` + `src/test-panel.ts` is the Phase 1 test panel, kept for phone diagnostics. Both start audio through `src/audio/engine.ts`.
+- The stir: `src/energy.ts` (pointer to energy and gust), `src/mapping.ts` (to sound settings in `live`), `src/patterns.ts` (Strudel layers read `live` through `ref`). All tunable numbers live in `src/tuning.ts`.
+- Wind (`src/audio/wind.ts`) is plain Web Audio on purpose: Strudel noise is per-note with a fixed filter, so it can't sweep. Noise layers go beside the stretch, not through it.
 - Licence AGPL-3.0-or-later (Strudel is AGPL).
 
 ## Gotchas
@@ -20,7 +23,8 @@ The design and build plan is `docs/plan.md` (the original was lost, so keep it c
 
 ## Checks
 - `npm run build` must pass.
-- Preview in the built-in browser: no console errors, context running, in and out meters moving, dropouts 0.
+- Field: press D (or three-finger tap) for the debug readout. Stirring should raise energy and gust; still for about a minute should settle it (energy near 0, stretch high, wet over dry, output still moving). No console errors.
+- `/test.html` still starts and its meters move.
 - Claude can't hear the audio; sound quality is Tyler's call.
 
 ## Tyler

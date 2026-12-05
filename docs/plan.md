@@ -8,7 +8,7 @@ An interactive ambient generator in the browser. You arrive to a quiet, dark fie
 
 The feeling we're after is the PS2 start-up: deep, glassy, spacious tones that seem to hang in a huge dark room. That's the mood to aim for, not a sound to copy. Every sound is our own, synthesised live in the visitor's browser, with nothing recorded.
 
-A new piece each month: same instrument, new palette (harmony, timbres, colour, pace).
+Monthly pieces (same instrument, new palette each month) are parked for now. See "Later".
 
 ## Where we are now (end of Phase 1)
 
@@ -33,6 +33,20 @@ What energy controls:
 | Dry vs stretched | mostly dry (the actual synths) | mostly stretched |
 | Tone | open, glassy, some sparkle | darker, softer |
 | Visuals | ripples and light following your movement | slow drift, barely moving |
+
+## Layers
+
+All synthesised. Melodic layers go through the stretch (they melt into haze beautifully). Noise layers run beside it: stretched noise just turns to mush, and they cost the phone almost nothing.
+
+**In Phase 2:**
+- **Wind:** pink noise through a moving band-pass filter, made with the browser's own audio tools rather than Strudel, so it can sweep smoothly. Follows **gust** (how hard you're stirring right now): louder and higher as you stir, a faint breath when settled, with a slow random wander so it never sits still. Pans with where you stir.
+- **Chimes, set off by the wind:** glassy FM bells (Strudel). Not an audio sidechain: Strudel schedules notes, it doesn't listen to audio. Instead gust drives both. When gust crosses 0.6 the chimes ring; they can't be set off again until gust drops below 0.4 (so it takes a fresh gust, not jitter), and they fade over a few seconds. Strudel reads the live value through `ref`.
+- **Drone:** a deep, steady sine following the chord root. The "floor", always there.
+- **Synths:** the Phase 1 chord bed and arpeggio, now darker and sparser when settled.
+
+**Candidates for Phase 3:** waves or breathing (deep noise swelling every 8 to 12 s), rain or droplets (sparse filtered clicks), a choir-like pad (vowel-filtered chords, use sparingly), soft crackle (optional, changes the mood a lot). Avoid synthesised birds and insects.
+
+**Zones:** stirring low in the field wakes the drone, high up makes the chimes ring stronger.
 
 **Settled is not silence.** Once settled, a slow generative layer keeps the piece alive: chords drift every minute or two, voices fade in and out, and the haze breathes. It never quite repeats. Stirring again at any point wakes it back up.
 
@@ -81,16 +95,14 @@ Goal: the first moment and everything around the sound.
 
 **Check:** someone who's never seen it can open the link and get it without instructions.
 
-### Phase 5: monthly pieces and launch
+### Phase 5: launch
 
-Goal: a new piece each month without rebuilding anything.
-
-- Each month's piece is one small settings file: palette, harmony, colours, pace.
-- The site plays the current month; past months stay listenable in an archive.
-- Retire the test panel, or keep it hidden.
 - Launch checklist: performance on a few older phones, sharing preview image, licence notice (AGPL, since we use Strudel).
+- Retire the test panel, or keep it hidden.
 
-**Check:** making next month's piece is "copy last month's file and change it", nothing more.
+### Later (parked): monthly pieces
+
+A new piece each month without rebuilding anything: one small settings file per month (palette, harmony, colours, pace), the site plays the current one, past months stay listenable in an archive.
 
 ## Constraints to remember
 
@@ -105,4 +117,4 @@ Goal: a new piece each month without rebuilding anything.
 2. Should anything stay from one visit to the next (for example, it remembers how you left it)?
 3. Is there anything to read on the page (title, month, a line of text), or is it sound and image only?
 4. Do visitors share it, and should a shared link capture "their" moment?
-5. Name and feel for the first month's palette.
+5. Name and feel for the first palette.

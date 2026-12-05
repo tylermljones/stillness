@@ -50,3 +50,24 @@
 **Tested in a browser (16384, 4 layers).** At 14x, stopping the synths went quiet within about 8 seconds. Hold kept holding after stop. Releasing came straight back to live, and restarting brought the sound back within a second or two. At 1x it was 0.4 s behind live, which is just the slice length.
 
 **Trade-off.** A big stretch can no longer slowly travel through a long stretch of the past. It's now a drifting haze of the last few seconds.
+
+## 2026-12-05: Phase 2, the stir
+
+**What we built.** The test panel became a full-screen dark field. Moving the mouse or a finger through it stirs the sound; stopping lets it settle over about a minute. Three new layers: wind, chimes the wind sets off, and a low drone. The old test panel lives on at `/test.html`.
+
+**How it works.**
+- **Energy** (0 to 1) rises as you stir and drains slowly when you stop. It sets how stretched the sound is, how bright the synths are, how many arpeggio notes play, and the blend of plain versus stretched sound.
+- **Gust** is how hard you're stirring right now. It drives the wind, and when it crosses a line it sets off the chimes. They can't go again until the gust dies down, so it takes a fresh gust, not a twitch.
+- **Zones:** stirring low wakes the drone, high up rings the chimes harder.
+- Every tuning number is in one file, `src/tuning.ts`.
+
+**Tested in a browser.** A gentle stir nudged things without ringing the chimes. A hard stir took energy to full, stretch to 1.5x, mostly plain sound, wind up, chimes ringing. Still for 70 seconds: energy down to 0.03, stretch at 43x and climbing, mostly haze, sound still going. Stirring again woke it within a second. No errors. The test panel still works.
+
+**Small fix.** The fading trails left a grey ghost swirl, because fading towards a dark grey never quite reaches it. Fading towards pure black fixes it.
+
+**New concepts.**
+- **`ref` in Strudel:** lets a pattern read a live number from our code each time it schedules notes, so stirring can change the music without restarting it.
+- **Hysteresis:** a switch that turns on at one level and only re-arms at a lower one, so it doesn't flicker when the value hovers near the line. Thermostats work the same way.
+- **Equal-power crossfade:** blending two sounds along a curve rather than a straight line, so the overall loudness doesn't dip halfway.
+
+**Still to judge by ear (Tyler):** does it respond straight away, does it settle naturally, do the chimes only come with a real gust, any crackles on the iPhone 11. One known choice to revisit: a long hard stir rings the chimes once, then they fade even while you keep stirring.

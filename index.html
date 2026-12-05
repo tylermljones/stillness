@@ -3,57 +3,22 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>stillness: phase 1 test</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#030304" />
+    <title>stillness</title>
   </head>
   <body>
-    <main id="app">
-      <h1>stillness / phase 1 test</h1>
-      <p class="note">Strudel synths into a live stretch. Headphones help.</p>
+    <canvas id="field" aria-label="A dark field. Move through it to stir the sound."></canvas>
 
+    <section id="intro">
+      <h1>stillness</h1>
+      <p>Move through the field to stir the sound.<br />Be still, and it settles.</p>
       <button id="enter" type="button">enter</button>
+      <p class="note">Headphones help.</p>
       <p id="error" class="error" hidden></p>
+    </section>
 
-      <section id="controls" hidden>
-        <label class="row">
-          <span>stretch</span>
-          <input id="stretch" type="range" min="0" max="1" step="0.001" value="0" />
-          <output id="stretch-out">1.0x</output>
-        </label>
-        <label class="row">
-          <span>slice size</span>
-          <select id="window">
-            <option value="2048">2048 (small, light)</option>
-            <option value="4096">4096</option>
-            <option value="8192" selected>8192</option>
-            <option value="16384">16384 (big, hazy)</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>layers</span>
-          <select id="layers">
-            <option value="1" selected>1</option>
-            <option value="2">2</option>
-            <option value="3">3</option>
-            <option value="4">4</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>synths</span>
-          <button id="toggle" type="button">stop synths</button>
-        </label>
-
-        <dl id="stats">
-          <dt>block time</dt><dd id="block">-</dd>
-          <dt>load (peak)</dt><dd id="load">-</dd>
-          <dt>dropouts</dt><dd id="dropouts">-</dd>
-          <dt>strudel in</dt><dd><meter id="in-meter" min="0" max="0.3"></meter></dd>
-          <dt>stretch out</dt><dd><meter id="out-meter" min="0" max="0.3"></meter></dd>
-          <dt>playhead</dt><dd id="behind">-</dd>
-          <dt>audio</dt><dd id="audio">-</dd>
-        </dl>
-      </section>
-    </main>
+    <pre id="debug" hidden></pre>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
