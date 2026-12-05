@@ -2,7 +2,7 @@
 
 Monthly browser audio installation, deployed to stillness.jnsy.studio by Vercel from this public repo. Pushing to `main` deploys the live site: never push unless Tyler asks.
 
-The phased build plan lives outside the repo; Phase 1 (this code) is the phone go/no-go test.
+The design and build plan is `docs/plan.md` (the original was lost, so keep it current). Phase 1 (the phone go/no-go test) passed; Phase 2 is the stir prototype.
 
 ## Stack
 - Vite + plain TypeScript, no framework.

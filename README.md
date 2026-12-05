@@ -2,7 +2,9 @@
 
 A monthly browser audio installation at stillness.jnsy.studio. Every sound is synthesised live in the visitor's browser: nothing is recorded.
 
-This is **Phase 1**: a throwaway go/no-go test page. Strudel synths play into our own live paulstretch-style stretch (an AudioWorklet), so we can check phones can stretch live without crackling.
+An interactive ambient generator: stir the field to wake the sound, stop and it settles into an evolving haze. See `docs/plan.md` for the design and build plan.
+
+The code here is still **Phase 1** (passed): a throwaway go/no-go test page. Strudel synths play into our own live paulstretch-style stretch (an AudioWorklet), so we can check phones can stretch live without crackling.
 
 ## Run it
 
@@ -30,7 +32,7 @@ Alternative with no warnings: push to a branch other than `main` and open the Ve
 
 1. **Raw (stretch 1.0x).** Chords and an arpeggio. Both meters move: Strudel's sound is reaching the stretch. At 1.0x it's slightly smeared; that's normal.
 2. **Slide stretch up slowly.** The arpeggio should melt into a haze. At the very top it reads "hold" and the sound freezes.
-3. **Stop synths** while stretched. The haze should carry on from the recording.
+3. **Stop synths** while stretched. The haze fades within about 6 seconds; on hold it keeps holding.
 4. **Worst case:** slice size 16384, layers 4, stretch at hold. Leave it for a minute or two. Lock and unlock the phone once.
 
 ### Go or no-go
@@ -49,7 +51,7 @@ Notes on the readout:
 ### Known limits of this test
 
 - Output is mono.
-- "Hold" lasts about 20 seconds of real time before the held moment falls out of the rolling recording and the playhead gets pulled forward. Phase 3 will handle long holds properly.
+- The stretch never falls more than about 6 seconds behind live; a big stretch is a drifting haze of the last few seconds, not a slow trip through the past.
 
 ## Licence
 

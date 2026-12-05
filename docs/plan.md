@@ -1,0 +1,108 @@
+# stillness: design and build plan
+
+Rebuilt 5 December 2026, after the original plan was lost. This file is the plan now: keep it up to date as decisions are made, so it can't go missing again.
+
+## The idea
+
+An interactive ambient generator in the browser. You arrive to a quiet, dark field. Moving the mouse (or a finger) through it **stirs up the sound**: tones wake, brighten and tumble over each other. When you stop, the piece **settles**. The movement melts into a slowly evolving ambient haze that can play on for hours, something to study or rest to.
+
+The feeling we're after is the PS2 start-up: deep, glassy, spacious tones that seem to hang in a huge dark room. That's the mood to aim for, not a sound to copy. Every sound is our own, synthesised live in the visitor's browser, with nothing recorded.
+
+A new piece each month: same instrument, new palette (harmony, timbres, colour, pace).
+
+## Where we are now (end of Phase 1)
+
+- **Proven:** an iPhone 11 can run Strudel synths into our live stretch without crackling, even at the heaviest setting (slice 16384, 4 layers, hold). The peak meter reads up to 113% on iPhone, but that's its rough timer: no crackles were heard.
+- **The stretch** stays within about 6 seconds of live, hold freezes a moment, and the controls respond within seconds. This is the engine for the "settled" state.
+- **Missing:** everything a visitor sees and touches. The page is still a test panel with sliders.
+
+## The core design: one number called energy
+
+Everything hangs off a single value, **energy**, from 0 (perfectly still) to 1 (stirred right up).
+
+- **Stirring adds energy.** Faster movement adds more. Small, slow movements add a little, so gentle play gives gentle results.
+- **Energy drains on its own**, slowly, so the piece settles over roughly a minute after you stop. (A starting guess, to tune by ear.)
+- **Where you stir matters too.** The field is split into soft zones (low, mid, high, for example), so stirring in one area wakes those voices more than others.
+
+What energy controls:
+
+| | Stirred (energy high) | Settled (energy low) |
+|---|---|---|
+| Notes | more of them, quicker, brighter | few, slow, long |
+| Stretch | low: you hear the notes themselves | high, drifting towards hold: haze |
+| Dry vs stretched | mostly dry (the actual synths) | mostly stretched |
+| Tone | open, glassy, some sparkle | darker, softer |
+| Visuals | ripples and light following your movement | slow drift, barely moving |
+
+**Settled is not silence.** Once settled, a slow generative layer keeps the piece alive: chords drift every minute or two, voices fade in and out, and the haze breathes. It never quite repeats. Stirring again at any point wakes it back up.
+
+## Build phases
+
+Each phase ends with something you can open on your phone and judge by ear and eye. We don't move on until it feels right.
+
+### Phase 2: the stir (interaction prototype)
+
+Goal: find out whether stirring *feels* good, before any polish.
+
+- Full-screen dark field; mouse and touch both work. Plain shapes only for now.
+- The energy model (adds when stirring, drains when still), shown on a small debug readout you can hide.
+- Energy drives three things: note density, brightness, and stretch amount. Strudel can read live values while it plays (its `ref` feature), so the pattern doesn't need restarting.
+- Smooth changes in the stretch: glide rather than jump when energy changes.
+- Dry and stretched sound blended by energy (right now you only hear the stretched sound).
+- Keep the Phase 1 test panel at a hidden address (for example `/test`) for diagnosing phones.
+
+**Check:** stir on phone and desktop. Does it respond straight away? Does it settle in a way that feels natural? No crackles on the iPhone 11.
+
+**Your calls:** how fast it settles, how much a small movement does, whether the zones idea earns its place.
+
+### Phase 3: the sound world
+
+Goal: make it beautiful, and make the settled state last for hours.
+
+- Stereo: the stretch gives slightly different haze to left and right, for width (cheap to do).
+- A space effect (reverb) for the "huge dark room" feel, if the phone budget allows.
+- Design the first palette: synth patches, harmony, register. This is mostly listening sessions together; I build and tweak, you judge.
+- The generative settled layer: slow chord drift, voices fading in and out, no obvious loop.
+- Long-play test: leave it running for an hour or more on the phone. Check nothing drifts, grows, gets louder or stutters.
+
+**Check:** you'd happily leave it on while working.
+
+**Your calls:** the sound itself, and how much happens once settled.
+
+### Phase 4: the experience
+
+Goal: the first moment and everything around the sound.
+
+- A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
+- Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting.
+- Volume and mute, and a gentle fade in and out.
+- Phone details: what happens when the screen locks or you switch apps, and the iPhone silent switch.
+- Works with the keyboard and for screen readers, at least the basics.
+
+**Check:** someone who's never seen it can open the link and get it without instructions.
+
+### Phase 5: monthly pieces and launch
+
+Goal: a new piece each month without rebuilding anything.
+
+- Each month's piece is one small settings file: palette, harmony, colours, pace.
+- The site plays the current month; past months stay listenable in an archive.
+- Retire the test panel, or keep it hidden.
+- Launch checklist: performance on a few older phones, sharing preview image, licence notice (AGPL, since we use Strudel).
+
+**Check:** making next month's piece is "copy last month's file and change it", nothing more.
+
+## Constraints to remember
+
+- **Phones set the budget.** The iPhone 11 is the reference. Defaults should leave headroom (for example slice 8192, 3 layers), with heavier settings only where they clearly sound better.
+- **Synthesised only.** No samples or recordings, which keeps it light and fits the idea.
+- **Open source.** Strudel is AGPL, so this project stays public under the same licence.
+- **Pushing to `main` updates the live site.** Work happens on branches with Vercel preview links until you say go.
+
+## Open questions
+
+1. Does a visit ever end, or does the settled piece play forever?
+2. Should anything stay from one visit to the next (for example, it remembers how you left it)?
+3. Is there anything to read on the page (title, month, a line of text), or is it sound and image only?
+4. Do visitors share it, and should a shared link capture "their" moment?
+5. Name and feel for the first month's palette.
