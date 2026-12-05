@@ -304,7 +304,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     car.x += car.dir * T.carSpeed * dt;
     if (car.x < -35 || car.x > 165) {
       car.on = false;
-      car.wait = T.carGapMin + Math.random() * (T.carGapMax - T.carGapMin);
+      car.wait = (T.carGapMin + Math.random() * (T.carGapMax - T.carGapMin)) * (1 + (T.settledCarGap - 1) * glassy);
     }
   }
 
@@ -343,6 +343,88 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     Object.assign(walker, { on: true, x: 16, z: 4.2, dir: 1 });
   }
   const castStill = look.has('cast');
+
+  // --- The music, told to the street by main.ts once the sound has started ---
+  // Chord changes flip a window or two; key changes flicker a lamp (night) or
+  // darken a shop (day); the lamp glow breathes with the drone; hits set drops
+  // running down the glass. All small, on purpose.
+  const flips = [0, 1, 2, 3].map(() => ({ group: -1, fade: 0, on: false, since: 0 }));
+  let flickerAt = -1e9; // time the last lamp flicker started
+  let flickerLamp = [-99, 0];
+  const flickerSteps = Array.from({ length: 24 }, () => Math.random());
+  let shopId = -99;
+  let shopOff = 0;
+  let shopBackAt = 0;
+  let droneLevel = 0.5; // 0..1
+  let droneSlide = { at: -1e9, seconds: 1 };
+  let breath = 1;
+  const runs = [0, 1, 2, 3].map(() => ({ x: 0, start: -1e9, speed: 0.1, on: false }));
+  let glassy = 0; // settled: calmer, shinier puddles, fewer cars
+  let musicOn = false;
+  let lastCue = '';
+
+  const music = {
+    /** The chords changed (keyChanged: the key moved too). fade: seconds the drone takes to slide. */
+    chord(keyChanged: boolean, fade: number) {
+      musicOn = true;
+      // Let the oldest flipped window go back, then flip a new group.
+      const lit = flips.filter((f) => f.on).sort((a, b) => a.since - b.since);
+      if (lit.length >= T.flippedMax) lit[0].on = false;
+      const free = flips.find((f) => !f.on && f.fade < 0.01);
+      if (free) Object.assign(free, { group: Math.floor(Math.random() * 40), on: true, since: time });
+      droneSlide = { at: time, seconds: Math.max(1, fade * 1.5) };
+      lastCue = 'chord: a window';
+      if (!keyChanged) return;
+      const st = sky.state;
+      const shopsOpen = st.clock > 9 && st.clock < 18;
+      if (st.sunAlt < -3 || !shopsOpen) {
+        flickerLamp = [Math.floor(Math.random() * 5), Math.random() < 0.5 ? 0 : 1];
+        flickerAt = time;
+        flickerSteps.forEach((_, i) => (flickerSteps[i] = Math.random()));
+        lastCue = 'key: a lamp flickers';
+      } else {
+        shopId = Math.floor(Math.random() * 6);
+        shopBackAt = time + T.shopDarkMin + Math.random() * (T.shopDarkMax - T.shopDarkMin);
+        lastCue = 'key: a shop goes dark';
+      }
+    },
+    /** A hit played: now and then a drop starts running down the glass. */
+    hit() {
+      musicOn = true;
+      if (Math.random() > T.hitRunChance) return;
+      const r = runs.reduce((a, b) => (a.start < b.start ? a : b));
+      Object.assign(r, { x: 0.12 + Math.random() * 0.76, start: time, speed: T.runSpeedMin + Math.random() * (T.runSpeedMax - T.runSpeedMin), on: true });
+      lastCue = 'hit: a drop runs';
+    },
+    /** The drone's level, 0 quiet .. 1 full. Call every frame. */
+    drone(level: number) {
+      droneLevel = Math.min(1, Math.max(0, level));
+    },
+  };
+
+  function updateMusic(s: StirState, dt: number) {
+    glassy += (smooth(0.4, 0.05, s.energy) - glassy) * Math.min(1, dt / 4);
+    for (const f of flips) f.fade = Math.min(1, Math.max(0, f.fade + ((f.on ? 1 : -1) * dt) / T.flipSeconds));
+    // The drone's slide to a new note: a soft dip and swell.
+    const u = (time - droneSlide.at) / droneSlide.seconds;
+    const dip = u > 0 && u < 1 ? Math.sin(Math.PI * u) : 0;
+    const target = musicOn ? (1 + T.breathDepth * (droneLevel * 2 - 1)) * (1 - T.breathDip * dip) : 1;
+    breath += (target - breath) * Math.min(1, dt / 0.8);
+    if (time > shopBackAt) shopOff = Math.max(0, shopOff - dt / 2);
+    else if (shopId > -99) shopOff = Math.min(1, shopOff + dt / 1.5);
+    for (const r of runs) if (time - r.start > 40) r.on = false;
+  }
+
+  function musicUniforms(prog: Program) {
+    gl!.uniform4f(prog.u('uWinFlip'), ...(flips.map((f) => f.group) as [number, number, number, number]));
+    gl!.uniform4f(prog.u('uWinFade'), ...(flips.map((f) => f.fade * f.fade * (3 - 2 * f.fade)) as [number, number, number, number]));
+    // A flicker: on and off unevenly, mostly off at first, catching more as it goes.
+    const ft = time - flickerAt;
+    const step = flickerSteps[Math.floor(ft * 10) % flickerSteps.length];
+    const flick = ft >= 0 && ft < T.flickerSeconds ? (step < 0.65 - 0.4 * (ft / T.flickerSeconds) ? 0.9 : 0) : 0;
+    gl!.uniform4f(prog.u('uMusicLamp'), flickerLamp[0], flickerLamp[1], flick, shopId);
+    gl!.uniform1f(prog.u('uShopOff'), shopOff);
+  }
 
   // --- The real sky ---
   const sky = createSky();
@@ -470,6 +552,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     updateFog(dt);
     updateCar(dt);
     updateWalker(dt);
+    updateMusic(s, dt);
     const target = T.rainSettled + (T.rainStirred - T.rainSettled) * s.energy;
     rain += (target - rain) * Math.min(1, dt / 3);
     slant += (s.gust * T.rainSlant * Math.sign(s.vx || 1) - slant) * Math.min(1, dt / 1.5);
@@ -497,6 +580,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.useProgram(reflect.p);
     gl!.uniform2f(reflect.u('uRes'), front.w, front.h);
     skyUniforms(reflect, st);
+    musicUniforms(reflect);
     ['uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(reflect!, n, i, front!.g[i + 1]));
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
 
@@ -508,6 +592,9 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.uniform1f(scene.u('uRain'), Math.min(1, rain * mood.mood.rain));
     gl!.uniform1f(scene.u('uExposure'), mood.mood.exposure);
     skyUniforms(scene, st);
+    musicUniforms(scene);
+    gl!.uniform1f(scene.u('uBreath'), breath);
+    gl!.uniform1f(scene.u('uGlassy'), glassy);
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
     gl!.uniform4f(scene.u('uCar'), car.x, car.z, car.dir, car.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uCarCol'), car.colour);
@@ -533,6 +620,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.uniform3fv(glass.u('uFogTint'), mood.mood.fogTint);
     gl!.uniform1f(glass.u('uMotion'), reduceMotion ? 0.2 : 1);
     gl!.uniform1f(glass.u('uReveal'), reveal * reveal * (3 - 2 * reveal));
+    gl!.uniform4fv(glass.u('uRun'), runs.flatMap((r) => [r.x, r.start, r.speed, r.on ? 1 : 0]));
     bindTex(glass, 'uScene', 0, front?.scene ?? blank);
     bindTex(glass, 'uFog', 1, fogTex);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
@@ -558,9 +646,10 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
       `moon     ${f1(st.moonAlt)}° up, bearing ${Math.round(st.moonBearing)}°, ${phaseName}, ${Math.round(st.moonLit * 100)}% lit`,
       `mood     ${mood.describe(st)}`,
       `lights   lamps ~${Math.round(dark * 90)}%, windows ~${Math.round(dark * 40 * (1 - 0.5 * asleep))}% (estimate)`,
+      `music    ${musicOn ? `${flips.filter((f) => f.on).length} windows flipped, glow ${breath.toFixed(2)}, puddles ${Math.round(glassy * 100)}% glassy${lastCue ? `, last: ${lastCue}` : ''}` : 'waiting for the sound'}`,
       `street   ${stats.readySeconds === null ? 'building' : `built in ${stats.readySeconds.toFixed(1)} s`}${phase === 'building' && front ? ', updating shadows' : ''}  ${Math.round(stats.fps)} fps`,
     ];
   }
 
-  return { draw, hold, stats, debug };
+  return { draw, hold, stats, debug, music };
 }

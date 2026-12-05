@@ -303,3 +303,16 @@ The site still had the default favicon from Vite (the build tool). The new one m
 - **Altitude and azimuth:** how high something is above the horizon (degrees), and which compass direction it's in.
 - **Uniform:** a setting the page hands the shader every frame, like the sky colour or the sun's direction.
 - **Hash:** a repeatable random number made from something's position, so each window always has "its own" random switch-on moment.
+
+## 2026-12-05: The street listens to the music
+
+**What changed.** Once the sound starts, the street quietly follows it:
+- **Chord change:** a few windows swap, lit to dark or dark to lit, fading over a couple of seconds. Only three groups stay swapped; the oldest goes back.
+- **Key change:** at night one street lamp flickers; by day one shop goes dark for a few minutes.
+- **Drone:** the glow of the lamps in the wet air follows how loud the drone is, and dips softly while it slides to a new note.
+- **Hits:** about half of them set a drop gathering at the top of the glass, then running down.
+- **Settled:** puddles go calmer and shinier, and cars come about half as often.
+
+**How.** The music already announces chord changes and hits to whoever is listening (a "callback": a function you hand over to be called when something happens). Main.ts now passes those on to the street, which turns them into a few numbers the shader reads each frame.
+
+**Checked.** In a test browser at 22:00 London: forced three key changes, saw windows swap, the lamp flicker and drops run, readout line "music" reports it. Build passes, no errors. Sound and feel are Tyler's call.

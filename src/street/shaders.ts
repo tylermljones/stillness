@@ -138,6 +138,11 @@ uniform vec3 uSunSky;           // towards the real sun, even below the horizon 
 uniform float uKeyIsMoon;       // 1 if the stored shadows were made for the moon, 0 for the sun
 uniform vec4 uMoon;             // lit fraction, lit-side angle (radians anticlockwise from up), up 0..1, unused
 uniform float uSunAlt, uAltRate, uRising, uClock, uClockRate, uSeed;
+// The music. Chord changes flip a few groups of windows; key changes flicker a lamp or darken a shop.
+uniform vec4 uWinFlip, uWinFade; // up to four window groups (-1 none), and how far each has flipped
+uniform vec4 uMusicLamp;         // lamp number, side, flicker 0..1 (0 normal), shop number
+uniform float uShopOff;          // how far that shop has gone dark, 0..1
+const float WIN_GROUPS = 40.0;
 
 const float BW = 11.0; // building plot width
 
@@ -153,7 +158,8 @@ float nightClock() { return uClock < 12.0 ? uClock + 24.0 : uClock; }
 float clockPast(float at) { float w = max(uClockRate * 0.75, 1e-5); return smoothstep(at - w, at + w, nightClock()); }
 
 float lampOn(float k, float side) {
-  return darkFor(hash1(k * 5.1 + side * 3.3 + uSeed), hash1(k * 2.9 + side * 7.7 + uSeed * 1.3));
+  float flick = k == uMusicLamp.x && side == uMusicLamp.y ? 1.0 - uMusicLamp.z : 1.0;
+  return darkFor(hash1(k * 5.1 + side * 3.3 + uSeed), hash1(k * 2.9 + side * 7.7 + uSeed * 1.3)) * flick;
 }
 // People's windows: on when it's dark; about half go off between 23:00 and 01:30,
 // and a few of those come back on between 05:30 and 07:00 if it's still dark.
@@ -165,7 +171,10 @@ float windowOn(float key) {
     float wake = hash1(key * 5.9 + uSeed) < 0.25 ? clockPast(29.5 + hash1(key * 6.7 + uSeed) * 1.5) : 0.0;
     dark *= 1.0 - sleep * (1.0 - wake);
   }
-  return dark;
+  // The music: a window in a flipped group swaps (only lights up when it's dusky or darker).
+  vec4 hit = vec4(equal(uWinFlip, vec4(floor(hash1(key * 7.7 + 3.1) * WIN_GROUPS)))) * uWinFade;
+  float flip = max(max(hit.x, hit.y), max(hit.z, hit.w));
+  return mix(dark, (1.0 - dark) * below(uSunAlt, 3.0, 3.0), flip);
 }
 // Shops: open from 7 to 9 in the morning until 6 to 9 in the evening, whatever the sky.
 float shopOn(float id) {
@@ -175,7 +184,10 @@ float shopOn(float id) {
   return smoothstep(open - w, open + w, uClock) * (1.0 - smoothstep(close - w, close + w, uClock));
 }
 
-float shopLit(float id) { return hash1(id * 4.4 + 1.3) < 0.65 ? shopOn(id) : 0.0; }
+float shopLit(float id) {
+  float off = id == uMusicLamp.w ? 1.0 - uShopOff : 1.0;
+  return hash1(id * 4.4 + 1.3) < 0.65 ? shopOn(id) * off : 0.0;
+}
 
 // All the light reaching a point. sh: stored shadows (x key light, y nearest lamp this side, z nearest lamp far side).
 vec3 lightAt(vec3 p, vec3 n, vec4 sh) {
@@ -670,6 +682,8 @@ void main() {
 export const SCENE = COMMON + /* glsl */ `
 uniform sampler2D uShadow, uNormal, uPos, uReflCol;
 uniform float uTime, uRain, uSlant, uExposure;
+uniform float uBreath; // lamp glow in the air, breathing with the drone
+uniform float uGlassy; // settled: calmer, shinier puddles
 uniform vec4 uCar; // x, z, direction (+1/-1), on
 uniform vec3 uCarCol;
 uniform vec4 uWalker; // x, z, direction, on
@@ -737,7 +751,8 @@ void main() {
   // Wet surfaces: a streaky, rippling reflection.
   vec3 rip = vec3(0.0);
   if (g3.a > 0.01) {
-    if (ground) rip = ripples(p.xz);
+    if (ground) rip = ripples(p.xz) * vec3(vec2(1.0 - uGlassy), 1.0);
+    g3.a *= 1.0 + uGlassy;
     int len = int(2.0 + 14.0 / (1.0 + t * 0.12));
     vec3 r = vec3(0.0);
     float wsum = 0.0;
@@ -903,7 +918,7 @@ void main() {
       float a = dot(L, rd);
       float hh = max(length(L - rd * a), 0.05);
       float g = (atan((tv - a) / hh) - atan(-a / hh)) / hh;
-      glow += lc * g;
+      glow += lc * g * uBreath;
       // The lamp itself: a hard bright dot, if nothing's in front of it.
       if (a > 0.0 && a < tv + 0.3) core += lc * (1.0 - smoothstep(0.1 + a * 0.003, 0.16 + a * 0.004, hh));
     }
@@ -974,6 +989,7 @@ uniform sampler2D uScene, uFog;
 uniform vec2 uRes;
 uniform float uTime, uThick, uGrain, uMotion, uReveal, uHalo, uRoom;
 uniform vec3 uFogTint;
+uniform vec4 uRun[4]; // drops set running by the music: x (0..1 across), start time, speed, on
 out vec4 o;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1024,6 +1040,25 @@ vec4 water(vec2 p) {
       drop = max(drop, smoothstep(1.0, 0.75, k));
     }
     if (p.y > y && p.y < y + 0.5) trail = (1.0 - smoothstep(0.003, 0.006, abs(p.x - x))) * (1.0 - (p.y - y) / 0.5);
+  }
+  // Drops the music sets off: each gathers for a moment at the top, then runs, stop-start.
+  float top = uRes.y / min(uRes.x, uRes.y);
+  for (int i = 0; i < 4; i++) {
+    vec4 R = uRun[i];
+    if (R.w < 0.5) continue;
+    float age = (uTime - R.y) * uMotion;
+    float grow = smoothstep(0.0, 0.8, age);
+    float run = max(age - 0.8, 0.0);
+    float y = top - 0.08 - R.z * (run + 0.3 * sin(run * 2.5));
+    float x = R.x * uRes.x / min(uRes.x, uRes.y) + 0.008 * sin(p.y * 35.0 + R.x * 60.0);
+    float r = 0.012 * grow;
+    vec2 d = vec2(p.x - x, (p.y - y) * 0.75);
+    float k = length(d) / max(r, 1e-4);
+    if (k < 1.0) {
+      nudge += -d / r * sqrt(1.0 - k * k) * 0.02;
+      drop = max(drop, smoothstep(1.0, 0.75, k));
+    }
+    if (p.y > y && p.y < top) trail = max(trail, (1.0 - smoothstep(0.003, 0.006, abs(p.x - x))) * (1.0 - smoothstep(0.0, 0.7, p.y - y)));
   }
   return vec4(nudge, drop, trail);
 }

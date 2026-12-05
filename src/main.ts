@@ -11,6 +11,7 @@ import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
 import { createConductor } from './conductor.ts';
 import { createHits } from './hits.ts';
+import { TUNING } from './tuning.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let canvas = $<HTMLCanvasElement>('field');
@@ -21,7 +22,14 @@ const debugEl = $('debug');
 
 let stir = createStir(canvas);
 // /?street is the sketch of the rainy street through a window; plain / keeps the star field.
-type Visual = { draw: (s: typeof stir.state, dt: number) => void; hold?: (seconds: number) => void; debug?: () => string[] };
+type Music = { chord(keyChanged: boolean, fade: number): void; hit(): void; drone(level: number): void };
+type Visual = {
+  draw: (s: typeof stir.state, dt: number) => void;
+  hold?: (seconds: number) => void;
+  debug?: () => string[];
+  /** Small cues from the music (the street uses them; the star field doesn't). */
+  music?: Music;
+};
 let field: Visual = (new URLSearchParams(location.search).has('street') && createStreet(canvas, useStars)) || createField(canvas);
 
 // If the street's shaders fail on this device, swap in a fresh canvas with the star field.
@@ -45,7 +53,11 @@ async function enter() {
 
     const hits: number[] = [];
     const notes: number[] = [];
-    const hitter = createHits(ctx, harmony, () => hits.push(performance.now()));
+    const hitter = createHits(ctx, harmony, () => {
+      hits.push(performance.now());
+      field.music?.hit();
+    });
+    harmony.onChord((c) => field.music?.chord(c.keyChanged, c.fade));
     const conductor = createConductor(ctx, harmony, (when) => notes.push(when));
 
     let stats: StretchStats | null = null;
@@ -61,6 +73,7 @@ async function enter() {
       harmony.update(dt, stir.state.energy);
       updateMapping(stir.state);
       mix.update(Math.min(dt, 0.1), now);
+      field.music?.drone((live.droneGain - TUNING.droneQuiet) / (TUNING.droneFull - TUNING.droneQuiet));
       conductor.tick();
       hitter.tick();
       if (!debugEl.hidden) debugEl.textContent = debugText(meterLevel(mix.meter, meterBuf), stats, ctx, harmony);

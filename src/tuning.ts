@@ -224,6 +224,29 @@ export const TUNING = {
     walkSpeed: 1.3,
     /** Film grain strength. */
     grain: 0.035,
+
+    // --- The music in the street (only once the sound has started) ---
+    /** Each chord change flips a few windows (lit goes dark, dark lights up). How many stay flipped at once. */
+    flippedMax: 3,
+    /** Seconds a window takes to switch when the chords change. */
+    flipSeconds: 2.5,
+    /** Key change at night: one lamp flickers for this long. */
+    flickerSeconds: 2.4,
+    /** Key change by day: one shop goes dark for this long (seconds), then comes back. */
+    shopDarkMin: 90,
+    shopDarkMax: 180,
+    /** Lamp glow follows the drone's level, up or down by this much. */
+    breathDepth: 0.15,
+    /** And dips by this much as the drone slides to a new note. */
+    breathDip: 0.25,
+    /** Chance that a hit sets a drop running down the glass, and how fast (screen heights per second). */
+    hitRunChance: 0.5,
+    runSpeedMin: 0.07,
+    runSpeedMax: 0.12,
+    /** Settled: puddles go glassier (ripples calmer, shine stronger) and cars come this many times less often. */
+    glassyRipple: 0.6,
+    glassyShine: 0.3,
+    settledCarGap: 2.2,
   },
 
   // --- The street's sky moods (follows the visitor's real sky; see src/sky/) ---
