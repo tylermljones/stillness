@@ -21,7 +21,7 @@ const errorEl = $('error');
 const debugEl = $('debug');
 
 let stir = createStir(canvas);
-// /?street is the sketch of the rainy street through a window; plain / keeps the star field.
+// The rainy street through a window is the main view; /?stars (or a device that can't draw the street) gets the star field.
 type Music = { chord(keyChanged: boolean, fade: number): void; hit(): void; drone(level: number): void };
 type Visual = {
   draw: (s: typeof stir.state, dt: number) => void;
@@ -30,7 +30,7 @@ type Visual = {
   /** Small cues from the music (the street uses them; the star field doesn't). */
   music?: Music;
 };
-let field: Visual = (new URLSearchParams(location.search).has('street') && createStreet(canvas, useStars)) || createField(canvas);
+let field: Visual = (!new URLSearchParams(location.search).has('stars') && createStreet(canvas, useStars)) || useStarsLabel(createField(canvas));
 
 // If the street's shaders fail on this device, swap in a fresh canvas with the star field.
 function useStars() {
@@ -39,7 +39,11 @@ function useStars() {
   canvas = fresh;
   stir = createStir(canvas);
   canvas.addEventListener('touchstart', threeFingers);
-  field = createField(canvas);
+  field = useStarsLabel(createField(canvas));
+}
+function useStarsLabel<V>(v: V) {
+  canvas.setAttribute('aria-label', 'A dark field. Move through it to stir the sound.');
+  return v;
 }
 
 async function enter() {

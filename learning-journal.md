@@ -316,3 +316,7 @@ The site still had the default favicon from Vite (the build tool). The new one m
 **How.** The music already announces chord changes and hits to whoever is listening (a "callback": a function you hand over to be called when something happens). Main.ts now passes those on to the street, which turns them into a few numbers the shader reads each frame.
 
 **Checked.** In a test browser at 22:00 London: forced three key changes, saw windows swap, the lamp flicker and drops run, readout line "music" reports it. Build passes, no errors. Sound and feel are Tyler's call.
+
+## 2026-12-05: The street goes live as the main page
+
+Tyler asked to make the street the main page and push it live. `/` now shows the rainy window; the star field is still there at `/?stars`, and anyone whose device can't draw the street gets it automatically. The how-it-works page gained a short "The window" section (real sky from clock and time zone, nothing sent anywhere; the street quietly listens to the music). Phone testing (plan step 4) was skipped to go live sooner, so the first thing to watch is how phones cope.
