@@ -29,7 +29,8 @@ function glass(noteName: string, when: number, level: number) {
   ).catch((err) => console.error(err));
 }
 
-export function startHits(ctx: AudioContext) {
+/** Starts the hits. `onHit` is told each time one plays (handy for tests). */
+export function startHits(ctx: AudioContext, onHit?: () => void) {
   let timer = 0;
 
   const schedule = () => {
@@ -47,7 +48,7 @@ export function startHits(ctx: AudioContext) {
       glass(first, when, level);
       // Now and then, a second note a moment later: a soft dyad.
       if (Math.random() < 0.15) glass(pick(NOTES), when + 0.05 + Math.random() * 0.15, level * 0.7);
-      (window as unknown as { __hits?: number[] }).__hits?.push(performance.now());
+      onHit?.();
     }
     schedule();
   };

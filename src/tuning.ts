@@ -58,6 +58,8 @@ export const TUNING = {
   chordBright: 4000,
   /** Above 1 spends more of the field on the dark end. */
   chordDarkBias: 1.6,
+  /** How much a full stir opens the chord filter (0.3 = 30% brighter). */
+  chordStirLift: 0.3,
 
   // --- Arpeggio ---
   /** Cycles per run of 8 notes. 4 is about one note a second. */
@@ -65,6 +67,12 @@ export const TUNING = {
   /** Share of notes that play, settled and stirred (before the position axis). */
   arpSettled: 0.25,
   arpStirred: 0.9,
+  /** The density axis scales that share between these. */
+  arpAxisLow: 0.5,
+  arpAxisHigh: 1.3,
+  /** Arpeggio filter (Hz), settled and stirred. */
+  arpDark: 900,
+  arpBright: 3000,
 
   // --- Wind ---
   /** Wind filter centre (Hz) at each end of its tone axis. */
@@ -74,19 +82,31 @@ export const TUNING = {
   windQuiet: 0.02,
   windLoud: 0.32,
   windGust: 0.25,
+  /** How much a full gust raises the wind's pitch (0.8 = 80% higher). */
+  windGustTone: 0.8,
+  /** How far the wind follows you left and right (-1 to 1 is full pan). */
+  windPanFollow: 0.8,
 
   // --- Drone ---
   droneQuiet: 0.2,
   droneFull: 0.4,
 
   // --- Randomness ---
-  /** Depth of the slow wander on each setting (0.25 = up to 25% either way). */
-  driftChordFilter: 0.25,
-  driftStretch: 0.15,
-  driftDry: 0.05,
-  driftWind: 0.2,
-  driftArp: 0.15,
-  driftDrone: 0.15,
+  /**
+   * Slow wander on each setting. depth: how far (0.25 = up to 25% either way;
+   * for dry and pan it's an amount added or taken away). seconds: roughly how
+   * long one wander takes. Different periods keep them from lining up.
+   */
+  drift: {
+    stretch: { depth: 0.15, seconds: 47 },
+    dry: { depth: 0.05, seconds: 61 },
+    chordFilter: { depth: 0.25, seconds: 37 },
+    arp: { depth: 0.15, seconds: 29 },
+    drone: { depth: 0.15, seconds: 53 },
+    wind: { depth: 0.2, seconds: 23 },
+    windTone: { depth: 0.15, seconds: 31 },
+    windPan: { depth: 0.3, seconds: 19 },
+  },
 
   // --- Overall ---
   masterLevel: 0.9,

@@ -2,6 +2,7 @@ import './style.css';
 // Phase 1 test panel, kept at /test.html for diagnosing phones.
 import { note, stack, hush } from '@strudel/web';
 import { startEngine, type StretchStats } from './audio/engine.ts';
+import { loadPercent, meterLevel } from './audio/stats.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -110,9 +111,9 @@ function watch(ctx: AudioContext, node: AudioWorkletNode, analyser: AnalyserNode
     recentPeaks.push(s.maxMs);
     if (recentPeaks.length > 12) recentPeaks.shift();
     const peak = Math.max(...recentPeaks);
-    const peakPct = (peak / s.budgetMs) * 100;
+    const peakPct = loadPercent(peak, s);
     blockEl.textContent = `avg ${s.avgMs.toFixed(3)} ms, peak ${peak.toFixed(3)} ms (budget ${s.budgetMs.toFixed(2)} ms)`;
-    loadEl.textContent = `${((s.avgMs / s.budgetMs) * 100).toFixed(0)}% avg, ${peakPct.toFixed(0)}% peak`;
+    loadEl.textContent = `${loadPercent(s.avgMs, s).toFixed(0)}% avg, ${peakPct.toFixed(0)}% peak`;
     loadEl.className = peakPct > 70 ? 'bad' : peakPct > 40 ? 'warn' : 'ok';
     inMeter.value = s.inRms;
     behindEl.textContent = s.holding
@@ -133,10 +134,7 @@ function watch(ctx: AudioContext, node: AudioWorkletNode, analyser: AnalyserNode
 
   const buf = new Float32Array(analyser.fftSize);
   const tick = () => {
-    analyser.getFloatTimeDomainData(buf);
-    let sq = 0;
-    for (const v of buf) sq += v * v;
-    outMeter.value = Math.sqrt(sq / buf.length);
+    outMeter.value = meterLevel(analyser, buf);
     requestAnimationFrame(tick);
   };
   tick();

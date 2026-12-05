@@ -28,30 +28,33 @@ function along(s: StirState, axis: AxisName) {
 }
 
 // Slow wander: two slow waves with random starting points and periods that
-// never line up, so it doesn't repeat. Returns -1 to 1.
-const wanderers = new Map<string, [number, number, number]>();
-function drift(id: string, periodSec: number) {
-  let w = wanderers.get(id);
-  if (!w) {
-    w = [Math.random() * 6.283, Math.random() * 6.283, periodSec * (0.8 + Math.random() * 0.4)];
-    wanderers.set(id, w);
-  }
+// never line up, so it doesn't repeat. Returns -depth to +depth.
+type DriftName = keyof typeof T.drift;
+const wanderers = Object.fromEntries(
+  (Object.keys(T.drift) as DriftName[]).map((k) => [
+    k,
+    { a: Math.random() * 6.283, b: Math.random() * 6.283, period: T.drift[k].seconds * (0.8 + Math.random() * 0.4) },
+  ]),
+) as Record<DriftName, { a: number; b: number; period: number }>;
+function drift(name: DriftName) {
+  const w = wanderers[name];
   const t = performance.now() / 1000;
-  return (Math.sin((t * 6.283) / w[2] + w[0]) + Math.sin((t * 6.283) / (w[2] * 1.618) + w[1])) / 2;
+  const wave = (Math.sin((t * 6.283) / w.period + w.a) + Math.sin((t * 6.283) / (w.period * 1.618) + w.b)) / 2;
+  return wave * T.drift[name].depth;
 }
 
 export const live = {
   stretch: T.stretchSettled as number,
   dry: T.drySettled as number,
   chordLpf: T.chordDark as number,
-  arpLpf: 1200,
+  arpLpf: T.arpDark as number,
   arpChance: T.arpSettled as number,
   droneGain: T.droneQuiet as number,
   windFreq: T.windLow as number,
   windGain: T.windQuiet as number,
   windPan: 0,
   /** Where the stir sits on each hidden axis (for the debug readout). */
-  axes: { windLevel: 0, chordFilter: 0, windTone: 0, arpDensity: 0, droneLevel: 0 } as Record<AxisName, number>,
+  axes: Object.fromEntries(Object.keys(T.axes).map((k) => [k, 0])) as Record<AxisName, number>,
 };
 
 export function updateMapping(s: StirState) {
@@ -60,22 +63,22 @@ export function updateMapping(s: StirState) {
   for (const k of Object.keys(live.axes) as AxisName[]) live.axes[k] = along(s, k);
   const ax = live.axes;
 
-  live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + T.driftStretch * drift('stretch', 47));
-  live.dry = clamp01(lerp(T.drySettled, T.dryStirred, e) + T.driftDry * drift('dry', 61));
+  live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + drift('stretch'));
+  live.dry = clamp01(lerp(T.drySettled, T.dryStirred, e) + drift('dry'));
 
   // Chords: position sets the filter, a hard stir opens it a touch. Capped at 4 kHz.
   const chord = logLerp(T.chordDark, T.chordBright, Math.pow(ax.chordFilter, T.chordDarkBias));
-  live.chordLpf = Math.min(T.chordBright, chord * (1 + 0.3 * e) * (1 + T.driftChordFilter * drift('chord', 37)));
+  live.chordLpf = Math.min(T.chordBright, chord * (1 + T.chordStirLift * e) * (1 + drift('chordFilter')));
 
-  live.arpLpf = logLerp(900, 3000, e);
+  live.arpLpf = logLerp(T.arpDark, T.arpBright, e);
   live.arpChance = clamp01(
-    lerp(T.arpSettled, T.arpStirred, e) * lerp(0.5, 1.3, ax.arpDensity) * (1 + T.driftArp * drift('arp', 29)),
+    lerp(T.arpSettled, T.arpStirred, e) * lerp(T.arpAxisLow, T.arpAxisHigh, ax.arpDensity) * (1 + drift('arp')),
   );
 
-  live.droneGain = lerp(T.droneQuiet, T.droneFull, ax.droneLevel) * (1 + T.driftDrone * drift('drone', 53));
+  live.droneGain = lerp(T.droneQuiet, T.droneFull, ax.droneLevel) * (1 + drift('drone'));
 
-  const windDrift = 1 + T.driftWind * drift('wind', 23);
+  const windDrift = 1 + drift('wind');
   live.windGain = (lerp(T.windQuiet, T.windLoud, ax.windLevel) + T.windGust * Math.pow(s.gust, 1.5)) * windDrift;
-  live.windFreq = logLerp(T.windLow, T.windHigh, ax.windTone) * (1 + 0.8 * s.gust) * (1 + 0.15 * drift('windTone', 31));
-  live.windPan = (s.x - 0.5) * 0.8 + 0.3 * drift('windPan', 19);
+  live.windFreq = logLerp(T.windLow, T.windHigh, ax.windTone) * (1 + T.windGustTone * s.gust) * (1 + drift('windTone'));
+  live.windPan = (s.x - 0.5) * T.windPanFollow + drift('windPan');
 }

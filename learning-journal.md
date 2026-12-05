@@ -100,3 +100,22 @@
 **New concepts.**
 - **Exponential versus S-curve:** exponential is like a cup of tea cooling, fastest at the start. An S-curve is like a car pulling away and parking: gentle, steady, gentle.
 - **Scheduling ahead:** each hit is booked a tenth of a second ahead on the audio clock, so its timing stays steady even if the page is busy.
+
+## 2026-12-05: Tidy-up (code audit)
+
+**What and why.** An audit for duplicated code and functions doing too many jobs, in up to five passes, stopping once a pass found nothing worth fixing. It stopped after three. No change to the sound.
+
+**Fixed.**
+- The start-up function on the main page was doing four jobs. The audio wiring and per-frame sound control moved into their own file (`src/audio/mix.ts`).
+- Tuning numbers had crept out of `src/tuning.ts`. They're all back, including how far and how fast each setting wanders (one `drift` table).
+- Meter and load maths was written twice (field and test panel). Now shared (`src/audio/stats.ts`).
+- Hidden-axis names now come from one list, so adding an axis is a single edit.
+- Test plumbing moved out of the glassy-hit code.
+
+**Left alone on purpose.** The test panel keeps its own Phase 1 music: it's a fixed diagnostic, so tying it to the field's music would make it change when it shouldn't.
+
+**Checked.** Builds, and a browser run behaved exactly as before: same settle, hits 4 to 6 seconds apart, test panel working, no errors.
+
+**New concepts.**
+- **Single responsibility:** each piece of code should have one reason to change. Easier to find things and safer to edit.
+- **DRY (don't repeat yourself):** keep each rule or number in one place, so changing it once changes it everywhere.
