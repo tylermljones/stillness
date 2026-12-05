@@ -5,8 +5,7 @@
 import { superdough } from '@strudel/web';
 import type { Harmony } from './harmony.ts';
 import { TUNING as T } from './tuning.ts';
-
-const pick = <V>(list: V[]) => list[Math.floor(Math.random() * list.length)];
+import { pick, rand } from './maths.ts';
 
 function glass(midi: number, when: number, level: number) {
   const decay = 2 + Math.random() * 1.2;
@@ -38,7 +37,7 @@ export function createHits(ctx: AudioContext, harmony: Harmony, onHit?: () => vo
 
   // Mostly 4 to 6 s apart, now and then a little longer, so it never ticks like a clock.
   const gap = () => {
-    let g = T.hitGapMin + Math.random() * (T.hitGapMax - T.hitGapMin);
+    let g = rand(T.hitGapMin, T.hitGapMax);
     if (Math.random() < 0.15) g += Math.random() * 1.5;
     return g;
   };

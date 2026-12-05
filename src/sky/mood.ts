@@ -4,6 +4,7 @@
 
 import { TUNING } from '../tuning.ts';
 import type { SkyState } from './sky.ts';
+import { lerp } from '../maths.ts';
 
 type Key = Exclude<keyof (typeof TUNING.sky.dusk)[number], 'alt'>;
 type Anchor = { alt: number } & Record<Key, number | readonly number[]>;
@@ -12,7 +13,6 @@ const DUSK = TUNING.sky.dusk as readonly Anchor[];
 const DAWN = TUNING.sky.dawn as readonly Anchor[];
 
 const KEYS = Object.keys(TUNING.sky.dusk[0]).filter((k) => k !== 'alt') as Key[];
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const mix = <T extends number | readonly number[]>(a: T, b: T, t: number): number | number[] =>
   typeof a === 'number' ? lerp(a, b as number, t) : (a as readonly number[]).map((v, i) => lerp(v, (b as readonly number[])[i], t));
 

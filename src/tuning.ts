@@ -247,6 +247,36 @@ export const TUNING = {
     glassyRipple: 0.6,
     glassyShine: 0.3,
     settledCarGap: 2.2,
+
+    // --- When the street's lights are on (read by the shader and the debug readout) ---
+    // Sun heights in degrees, clock times in hours (past midnight counts on: 1:30 am is 25.5).
+    lights: {
+      /** Evening: each light switches on somewhere between these sun heights. */
+      onFrom: -1,
+      onTo: -7,
+      /** Morning: each switches off somewhere between these. */
+      offFrom: -7,
+      offTo: 2,
+      /** Share of street lamps that are broken (never on). */
+      lampsOut: 0.1,
+      /** Share of window panes that can be lit at all. */
+      windowsLit: 0.4,
+      /** Share of lit windows whose people go to bed, from this hour, spread over this many hours. */
+      sleepShare: 0.5,
+      sleepFrom: 23,
+      sleepSpread: 2.5,
+      /** Share of those who get up again before dawn, from this hour, spread over this many. */
+      wakeShare: 0.25,
+      wakeFrom: 29.5,
+      wakeSpread: 1.5,
+      /** Shops open between these hours (from, plus up to spread), whatever the sky. */
+      shopOpenFrom: 7,
+      shopOpenSpread: 2,
+      shopCloseFrom: 18,
+      shopCloseSpread: 3,
+      /** Share of shops that light up at all. */
+      shopsLit: 0.65,
+    },
   },
 
   // --- The street's sky moods (follows the visitor's real sky; see src/sky/) ---
@@ -304,5 +334,17 @@ export const TUNING = {
     ease: 2,
     /** Rebuild the shadows when the sun or moon has moved this many degrees. */
     shadowDegrees: 1,
+    /** Sun heights (degrees) where the street changes what counts as night. */
+    thresholds: {
+      /** Shadows come from the moon once the sun is lower than this. */
+      moonShadowsBelow: -4,
+      /** Moonlight fades in as the sun sinks from nightTo down to nightFrom. */
+      nightFrom: -8,
+      nightTo: -2,
+      /** A key change flickers a lamp below this (or when shops are shut); above it, darkens a shop. */
+      flickerBelow: -3,
+      /** Chord changes can only light a dark window below this. */
+      flipLightsBelow: 3,
+    },
   },
 } as const;

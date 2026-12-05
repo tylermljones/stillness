@@ -7,6 +7,7 @@ import { superdough } from '@strudel/web';
 import type { Harmony } from './harmony.ts';
 import { live } from './mapping.ts';
 import { TUNING as T } from './tuning.ts';
+import { rand } from './maths.ts';
 
 const AHEAD = 0.1; // seconds: book each note a little ahead, for steady timing
 
@@ -43,7 +44,7 @@ export function createConductor(ctx: AudioContext, harmony: Harmony, onNote?: (w
   function gap(at: number) {
     const breath = 1 + T.arpBreath * Math.sin((at * 6.283) / breathPeriod + breathStart);
     const pulse = T.arpBeat * breath * (1 + (Math.random() * 2 - 1) * T.arpJitter);
-    const free = T.arpFreeMin + Math.random() * (T.arpFreeMax - T.arpFreeMin);
+    const free = rand(T.arpFreeMin, T.arpFreeMax);
     return pulse + (free - pulse) * live.looseness;
   }
 

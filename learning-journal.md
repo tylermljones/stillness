@@ -332,3 +332,16 @@ Tyler noticed the rain sometimes running upwards. Cause: the rain's position was
 ## 2026-12-05: A clock on the sill
 
 Tyler asked for a small old-school digital clock on the window sill, so people can connect the sky to the real time. It's drawn in the glass shader like the frame: a little black LED alarm clock, right of centre, red seven-segment digits (unlit segments faintly visible, as on old clocks), a blinking colon, a dot for afternoon on 12-hour devices, a soft shadow and a faint red glow on the sill. It reads the same clock as the sky, so it shows the device's local time, or the test time with `?time=`. 12 or 24 hour follows the device's own setting.
+
+## 2026-12-05: Tidying after the code audit (findings 1 to 5)
+
+A code audit found the same numbers typed in two places with nothing keeping them in step. The main risk was the shader (the program on the graphics chip that draws the street) and the page's own code both knowing things like the camera's angle or how many window groups there are. Change one and the other would silently go wrong: the sun in the wrong place, or chord changes flipping no windows.
+
+**What changed (nothing looks or sounds different):**
+- **Shared numbers** (camera angle, window groups, which lamps and shops are in view) now live once in `src/street/shared.ts`. The shader text is filled in from them when the page loads.
+- **When lights come on** (sun heights for switch-on and switch-off, bedtime hours, shop hours, how many windows and shops ever light up, how many lamps are broken) moved from inside the shader into `TUNING.street.lights`, so they're adjustable alongside everything else. The shader and the debug readout's "lights" estimate both read them.
+- **"Is it night?" thresholds** (when shadows switch to the moon, when moonlight fades in, lamp flicker or shop, when a chord change can light a window) are named together in `TUNING.sky.thresholds`.
+- **Small maths helpers** that had been rewritten in six files now live in `src/maths.ts`.
+- Fixed a comment that had drifted onto the wrong line.
+
+**How we know nothing changed:** the shader code the page produces is identical to before apart from comments, the debug readout gives exactly the same numbers at three test times, and the music cues and all four pages still work with no errors.

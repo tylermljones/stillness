@@ -8,16 +8,12 @@
 
 import type { StirState } from './energy.ts';
 import { TUNING as T } from './tuning.ts';
+import { clamp01, lerp, logLerp, rand } from './maths.ts';
 
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-/** Glide between two values on a log scale (for frequencies and stretch). */
-const logLerp = (a: number, b: number, t: number) => Math.exp(lerp(Math.log(a), Math.log(b), t));
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 type AxisName = keyof typeof T.axes;
 
 const TAU = Math.PI * 2;
-const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 const degToRad = (deg: number) => (deg * Math.PI) / 180;
 
 /** One ripple across the field: a direction, how many ripples per field width, where it starts, how fast it creeps. */

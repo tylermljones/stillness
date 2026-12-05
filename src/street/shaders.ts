@@ -14,6 +14,12 @@
 // World units are metres. x runs along the street, y is up, z is away from
 // our building. We're on the second floor, looking down the street to the right.
 
+import { TUNING } from '../tuning.ts';
+import { VIEW, WIN_GROUPS, glsl } from './shared.ts';
+
+const L = TUNING.street.lights;
+const TH = TUNING.sky.thresholds;
+
 export const VERT = /* glsl */ `#version 300 es
 void main() {
   vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
@@ -33,7 +39,7 @@ float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453)
 
 vec3 camRay(vec2 frag) {
   vec2 q = (frag - 0.5 * uRes) / min(uRes.x, uRes.y);
-  const float yaw = 0.78;
+  const float yaw = ${glsl(VIEW.yaw)};
   const float pitch = -0.1;
   vec3 f = vec3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch));
   vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), f));
@@ -68,7 +74,7 @@ vec3 lampPos(float k, float side) {
 }
 vec3 lampCol(float k, float side) {
   float h = hash1(k * 3.7 + side * 11.0);
-  if (h < 0.1) return vec3(0.0); // one in ten is out
+  if (h < ${glsl(L.lampsOut)}) return vec3(0.0); // a few are out
   if (h < 0.28) return vec3(0.75, 0.85, 1.0) * 0.9; // a newer white LED
   return SODIUM;
 }
@@ -142,15 +148,15 @@ uniform float uSunAlt, uAltRate, uRising, uClock, uClockRate, uSeed;
 uniform vec4 uWinFlip, uWinFade; // up to four window groups (-1 none), and how far each has flipped
 uniform vec4 uMusicLamp;         // lamp number, side, flicker 0..1 (0 normal), shop number
 uniform float uShopOff;          // how far that shop has gone dark, 0..1
-const float WIN_GROUPS = 40.0;
+const float WIN_GROUPS = ${glsl(WIN_GROUPS)};
 
 const float BW = 11.0; // building plot width
 
 // Each light has its own random moment. on = 1 once x has dropped below th; fades over about 1.5 s.
 float below(float x, float th, float width) { return 1.0 - smoothstep(th - width, th + width, x); }
-// Dark enough for this light? Evening: on somewhere between -1 and -7 degrees; morning: off between -7 and +2.
+// Dark enough for this light? Evening: on somewhere between onFrom and onTo degrees; morning: off between offFrom and offTo (TUNING.street.lights).
 float darkFor(float h1, float h2) {
-  float th = uRising > 0.5 ? mix(-7.0, 2.0, h2) : mix(-1.0, -7.0, h1);
+  float th = uRising > 0.5 ? mix(${glsl(L.offFrom)}, ${glsl(L.offTo)}, h2) : mix(${glsl(L.onFrom)}, ${glsl(L.onTo)}, h1);
   return below(uSunAlt, th, max(uAltRate * 0.75, 1e-4));
 }
 // Hours since the evening started, so 23:00 is 23 and 01:30 is 25.5.
@@ -161,32 +167,32 @@ float lampOn(float k, float side) {
   float flick = k == uMusicLamp.x && side == uMusicLamp.y ? 1.0 - uMusicLamp.z : 1.0;
   return darkFor(hash1(k * 5.1 + side * 3.3 + uSeed), hash1(k * 2.9 + side * 7.7 + uSeed * 1.3)) * flick;
 }
-// People's windows: on when it's dark; about half go off between 23:00 and 01:30,
-// and a few of those come back on between 05:30 and 07:00 if it's still dark.
+// People's windows: on when it's dark; some go to bed late at night, and a few
+// of those get up again before dawn (shares and hours in TUNING.street.lights).
 float windowOn(float key) {
   float dark = darkFor(hash1(key + uSeed), hash1(key * 1.7 + uSeed));
   float h = hash1(key * 3.1 + uSeed * 0.7);
-  if (h < 0.5) {
-    float sleep = clockPast(23.0 + hash1(key * 4.3 + uSeed) * 2.5);
-    float wake = hash1(key * 5.9 + uSeed) < 0.25 ? clockPast(29.5 + hash1(key * 6.7 + uSeed) * 1.5) : 0.0;
+  if (h < ${glsl(L.sleepShare)}) {
+    float sleep = clockPast(${glsl(L.sleepFrom)} + hash1(key * 4.3 + uSeed) * ${glsl(L.sleepSpread)});
+    float wake = hash1(key * 5.9 + uSeed) < ${glsl(L.wakeShare)} ? clockPast(${glsl(L.wakeFrom)} + hash1(key * 6.7 + uSeed) * ${glsl(L.wakeSpread)}) : 0.0;
     dark *= 1.0 - sleep * (1.0 - wake);
   }
   // The music: a window in a flipped group swaps (only lights up when it's dusky or darker).
   vec4 hit = vec4(equal(uWinFlip, vec4(floor(hash1(key * 7.7 + 3.1) * WIN_GROUPS)))) * uWinFade;
   float flip = max(max(hit.x, hit.y), max(hit.z, hit.w));
-  return mix(dark, (1.0 - dark) * below(uSunAlt, 3.0, 3.0), flip);
+  return mix(dark, (1.0 - dark) * below(uSunAlt, ${glsl(TH.flipLightsBelow)}, 3.0), flip);
 }
-// Shops: open from 7 to 9 in the morning until 6 to 9 in the evening, whatever the sky.
+// Shops: open and close by the clock, whatever the sky (hours in TUNING.street.lights).
 float shopOn(float id) {
-  float open = 7.0 + hash1(id * 2.3 + uSeed) * 2.0;
-  float close = 18.0 + hash1(id * 3.9 + uSeed) * 3.0;
+  float open = ${glsl(L.shopOpenFrom)} + hash1(id * 2.3 + uSeed) * ${glsl(L.shopOpenSpread)};
+  float close = ${glsl(L.shopCloseFrom)} + hash1(id * 3.9 + uSeed) * ${glsl(L.shopCloseSpread)};
   float w = max(uClockRate * 0.75, 1e-5);
   return smoothstep(open - w, open + w, uClock) * (1.0 - smoothstep(close - w, close + w, uClock));
 }
 
 float shopLit(float id) {
   float off = id == uMusicLamp.w ? 1.0 - uShopOff : 1.0;
-  return hash1(id * 4.4 + 1.3) < 0.65 ? shopOn(id) * off : 0.0;
+  return hash1(id * 4.4 + 1.3) < ${glsl(L.shopsLit)} ? shopOn(id) * off : 0.0;
 }
 
 // All the light reaching a point. sh: stored shadows (x key light, y nearest lamp this side, z nearest lamp far side).
@@ -336,7 +342,7 @@ Surf surface(vec3 p, vec3 n, float m) {
       float h = hash2(vec2(id * 13.0 + w.z, w.w));
       s.alb = vec3(0.03, 0.035, 0.05);
       s.wet = 0.35;
-      float on = h < 0.4 ? windowOn(id * 131.0 + w.z * 17.0 + w.w * 7.3) : 0.0;
+      float on = h < ${glsl(L.windowsLit)} ? windowOn(id * 131.0 + w.z * 17.0 + w.w * 7.3) : 0.0;
       if (on > 0.001) {
         vec3 e = on * (h < 0.24 ? vec3(1.0, 0.68, 0.36) : h < 0.33 ? vec3(0.5, 0.72, 1.0) * 0.7 : vec3(1.0, 0.82, 0.58) * 0.55);
         // Half-drawn curtains on some, a soft lamp-lit gradient on all.

@@ -11,6 +11,7 @@
 // Notes are MIDI numbers (60 = middle C). Pitch classes are 0 to 11 (0 = C).
 
 import { TUNING as T } from './tuning.ts';
+import { rand } from './maths.ts';
 
 const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MODES = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
@@ -20,7 +21,6 @@ const LYDIAN = 3;
 const HALF_DIMINISHED = 6; // the chord on this scale step is too unstable: never used
 
 const pc = (n: number) => ((n % 12) + 12) % 12;
-const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 export interface Key {
   /** The major scale this key shares its 7 notes with (pitch class). */
@@ -116,8 +116,8 @@ export function createHarmony() {
   let voices = [48, 55, 58, 63]; // C3 G3 Bb3 Eb4: Cm7, the home chord
   let drone = 36; // C2
   let pendingKey: Key | null = null;
-  let untilChord = between(T.chordGapMin, T.chordGapMax);
-  let untilKey = between(T.keyGapMin, T.keyGapMax);
+  let untilChord = rand(T.chordGapMin, T.chordGapMax);
+  let untilKey = rand(T.keyGapMin, T.keyGapMax);
   const listeners: ((c: ChordChange) => void)[] = [];
 
   /**
@@ -160,7 +160,7 @@ export function createHarmony() {
 
     voices = voiceLead(voices, chord.pcs, T.chordLow, T.chordHigh);
     drone = nearestInRange(drone, key.tonic, 31, 42); // G1 to F#2
-    const change = { voices, drone, fade: between(T.fadeMin, T.fadeMax), keyChanged };
+    const change = { voices, drone, fade: rand(T.fadeMin, T.fadeMax), keyChanged };
     for (const l of listeners) l(change);
   }
 
@@ -171,11 +171,11 @@ export function createHarmony() {
       untilKey -= dt;
       if (untilKey <= 0) {
         pendingKey = nextKey();
-        untilKey = between(T.keyGapMin, T.keyGapMax);
+        untilKey = rand(T.keyGapMin, T.keyGapMax);
       }
       if (untilChord <= 0) {
         nextChord();
-        untilChord = between(T.chordGapMin, T.chordGapMax);
+        untilChord = rand(T.chordGapMin, T.chordGapMax);
       }
     },
     onChord(listener: (c: ChordChange) => void) {
@@ -233,7 +233,7 @@ export function createHarmony() {
     forceKeyChange() {
       pendingKey = nextKey();
       nextChord();
-      untilChord = between(T.chordGapMin, T.chordGapMax);
+      untilChord = rand(T.chordGapMin, T.chordGapMax);
     },
   };
 }

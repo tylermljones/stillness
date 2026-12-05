@@ -2,6 +2,7 @@
 // and visuals both read. Nothing here makes sound.
 
 import { TUNING as T } from './tuning.ts';
+import { smoothstep } from './maths.ts';
 
 export interface StirState {
   /** 0 = perfectly still, 1 = stirred right up. Settles slowly once you stop. */
@@ -62,7 +63,6 @@ export function createStir(el: HTMLElement) {
   // The settle: when you stop, hold for a moment, then glide down an S-curve.
   let stillFor = 0;
   let energyAtStill = 0;
-  const smoothstep = (t: number) => t * t * (3 - 2 * t);
 
   const follow = (from: number, to: number, seconds: number, dt: number) =>
     from + (to - from) * (1 - Math.exp(-dt / seconds));
@@ -93,7 +93,7 @@ export function createStir(el: HTMLElement) {
       stillFor += dt;
       const p = Math.min(1, Math.max(0, (stillFor - T.settleDelay) / T.settleTime));
       state.settle = p;
-      state.energy = energyAtStill * (1 - smoothstep(p));
+      state.energy = energyAtStill * (1 - smoothstep(0, 1, p));
     }
 
     if (stir > 0) {

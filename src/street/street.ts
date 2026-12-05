@@ -15,8 +15,12 @@ import { TUNING } from '../tuning.ts';
 import { BUILD, GLASS, REFLECT, SCENE, VERT } from './shaders.ts';
 import { createSky, type SkyState } from '../sky/sky.ts';
 import { createMood } from '../sky/mood.ts';
+import { clamp01, rand, smoothstep } from '../maths.ts';
+import { SEEN, VIEW, WIN_GROUPS } from './shared.ts';
 
 const T = TUNING.street;
+const L = T.lights;
+const TH = TUNING.sky.thresholds;
 
 export interface StreetStats {
   /** Seconds from page start until the street was built, or null while building. */
@@ -232,7 +236,6 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   const lift = () => (last = null);
   for (const ev of ['pointerdown', 'pointerup', 'pointercancel', 'pointerleave']) canvas.addEventListener(ev, lift);
 
-  const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
   function stamp(px: number, py: number, radius: number) {
     const cr = radius / T.fogCell;
     const cx = px / T.fogCell;
@@ -304,7 +307,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     car.x += car.dir * T.carSpeed * dt;
     if (car.x < -35 || car.x > 165) {
       car.on = false;
-      car.wait = (T.carGapMin + Math.random() * (T.carGapMax - T.carGapMin)) * (1 + (T.settledCarGap - 1) * glassy);
+      car.wait = rand(T.carGapMin, T.carGapMax) * (1 + (T.settledCarGap - 1) * glassy);
     }
   }
 
@@ -333,7 +336,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     walker.x += walker.dir * T.walkSpeed * dt;
     if (walker.x < -15 || walker.x > 115) {
       walker.on = false;
-      walker.wait = T.walkGapMin + Math.random() * (T.walkGapMax - T.walkGapMin);
+      walker.wait = rand(T.walkGapMin, T.walkGapMax);
     }
   }
 
@@ -371,20 +374,21 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
       const lit = flips.filter((f) => f.on).sort((a, b) => a.since - b.since);
       if (lit.length >= T.flippedMax) lit[0].on = false;
       const free = flips.find((f) => !f.on && f.fade < 0.01);
-      if (free) Object.assign(free, { group: Math.floor(Math.random() * 40), on: true, since: time });
+      if (free) Object.assign(free, { group: Math.floor(Math.random() * WIN_GROUPS), on: true, since: time });
       droneSlide = { at: time, seconds: Math.max(1, fade * 1.5) };
       lastCue = 'chord: a window';
       if (!keyChanged) return;
       const st = sky.state;
-      const shopsOpen = st.clock > 9 && st.clock < 18;
-      if (st.sunAlt < -3 || !shopsOpen) {
-        flickerLamp = [Math.floor(Math.random() * 5), Math.random() < 0.5 ? 0 : 1];
+      // Every shop is open between the latest opening and the earliest closing.
+      const shopsOpen = st.clock > L.shopOpenFrom + L.shopOpenSpread && st.clock < L.shopCloseFrom;
+      if (st.sunAlt < TH.flickerBelow || !shopsOpen) {
+        flickerLamp = [Math.floor(Math.random() * SEEN.lamps), Math.random() < 0.5 ? 0 : 1];
         flickerAt = time;
         flickerSteps.forEach((_, i) => (flickerSteps[i] = Math.random()));
         lastCue = 'key: a lamp flickers';
       } else {
-        shopId = Math.floor(Math.random() * 6);
-        shopBackAt = time + T.shopDarkMin + Math.random() * (T.shopDarkMax - T.shopDarkMin);
+        shopId = Math.floor(Math.random() * SEEN.shops);
+        shopBackAt = time + rand(T.shopDarkMin, T.shopDarkMax);
         lastCue = 'key: a shop goes dark';
       }
     },
@@ -393,7 +397,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
       musicOn = true;
       if (Math.random() > T.hitRunChance) return;
       const r = runs.reduce((a, b) => (a.start < b.start ? a : b));
-      Object.assign(r, { x: 0.12 + Math.random() * 0.76, start: time, speed: T.runSpeedMin + Math.random() * (T.runSpeedMax - T.runSpeedMin), on: true });
+      Object.assign(r, { x: rand(0.12, 0.88), start: time, speed: rand(T.runSpeedMin, T.runSpeedMax), on: true });
       lastCue = 'hit: a drop runs';
     },
     /** The drone's level, 0 quiet .. 1 full. Call every frame. */
@@ -403,7 +407,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   };
 
   function updateMusic(s: StirState, dt: number) {
-    glassy += (smooth(0.4, 0.05, s.energy) - glassy) * Math.min(1, dt / 4);
+    glassy += (smoothstep(0.4, 0.05, s.energy) - glassy) * Math.min(1, dt / 4);
     for (const f of flips) f.fade = Math.min(1, Math.max(0, f.fade + ((f.on ? 1 : -1) * dt) / T.flipSeconds));
     // The drone's slide to a new note: a soft dip and swell.
     const u = (time - droneSlide.at) / droneSlide.seconds;
@@ -431,23 +435,17 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   const mood = createMood(sky.state);
   const seed = Math.random() * 100; // each visit, the lights pick new moments
   // The view looks east (setting sun behind us). World directions from compass bearing and height.
-  const YAW = 0.78; // must match camRay in shaders.ts
-  const fwd = [Math.sin(YAW), 0, Math.cos(YAW)];
-  const right = [Math.cos(YAW), 0, -Math.sin(YAW)];
-  const FACING = 90; // compass bearing the window faces
+  const fwd = [Math.sin(VIEW.yaw), 0, Math.cos(VIEW.yaw)];
+  const right = [Math.cos(VIEW.yaw), 0, -Math.sin(VIEW.yaw)];
   function dirOf(bearing: number, alt: number) {
-    const a = ((bearing - FACING) * Math.PI) / 180;
+    const a = ((bearing - VIEW.facing) * Math.PI) / 180;
     const e = (alt * Math.PI) / 180;
     const h = [0, 1, 2].map((i) => fwd[i] * Math.cos(a) + right[i] * Math.sin(a));
     return [h[0] * Math.cos(e), Math.sin(e), h[2] * Math.cos(e)];
   }
-  const smooth = (a: number, b: number, x: number) => {
-    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-    return t * t * (3 - 2 * t);
-  };
   /** Shadows follow the sun while it's up (or just below), then the moon. */
   function keyOf(st: SkyState) {
-    return st.sunAlt > -4
+    return st.sunAlt > TH.moonShadowsBelow
       ? { dir: dirOf(st.sunBearing, Math.max(st.sunAlt, 3)), moon: false }
       : { dir: dirOf(st.moonBearing, Math.max(st.moonAlt, 5)), moon: true };
   }
@@ -466,14 +464,14 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     u1('uHazeDensity', m.hazeDensity);
     u3('uAmbient', m.ambient);
     u3('uKey', m.key);
-    const night = 1 - smooth(-8, -2, st.sunAlt);
-    const moonUp = smooth(0, 20, st.moonAlt);
+    const night = 1 - smoothstep(TH.nightFrom, TH.nightTo, st.sunAlt);
+    const moonUp = smoothstep(0, 20, st.moonAlt);
     u3('uMoonKey', TUNING.sky.moonLight.map((v) => v * st.moonLit * moonUp * night));
     u3('uSunDir', dirOf(st.sunBearing, Math.max(st.sunAlt, 3)));
     u3('uSunSky', dirOf(st.sunBearing, st.sunAlt));
     u3('uMoonDir', dirOf(st.moonBearing, Math.max(st.moonAlt, 0.5)));
     u1('uKeyIsMoon', front?.keyIsMoon ? 1 : 0);
-    const moonShow = smooth(-1, 3, st.moonAlt) * (1 - 0.8 * smooth(-4, 8, st.sunAlt));
+    const moonShow = smoothstep(-1, 3, st.moonAlt) * (1 - 0.8 * smoothstep(-4, 8, st.sunAlt));
     gl!.uniform4f(prog.u('uMoon'), st.moonLit, st.moonLitAngle, moonShow, 0);
     u1('uSunAlt', st.sunAlt);
     u1('uAltRate', st.altPerSecond);
@@ -541,12 +539,12 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   let time = 0;
   let rain = T.rainSettled;
   let slant = 0;
-  let fall = 0;
+  let fall = 0; // the rain's fall so far: speeds up with a gust, never goes back
   // The clock on the sill: 12 or 24 hour, as the device shows its own clock.
   const twelve = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle?.startsWith('h1') ?? false;
   let clockReadAt = -1e9;
   let digits = [0, 0, 0, 0];
-  let pm = 0; // the rain's fall so far: speeds up with a gust, never goes back
+  let pm = 0;
   const bindTex = (prog: Program, name: string, unit: number, t: WebGLTexture) => {
     gl!.activeTexture(gl!.TEXTURE0 + unit);
     gl!.bindTexture(gl!.TEXTURE_2D, t);
@@ -650,10 +648,12 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   function debug() {
     const st = sky.state;
     const f1 = (v: number) => v.toFixed(1);
-    const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-    const dark = st.rising ? clamp01((2 - st.sunAlt) / 9) : clamp01((-1 - st.sunAlt) / 6);
+    // A rough share of lights on, from the same rules the shader uses (TUNING.street.lights).
+    const dark = st.rising
+      ? clamp01((L.offTo - st.sunAlt) / (L.offTo - L.offFrom))
+      : clamp01((L.onFrom - st.sunAlt) / (L.onFrom - L.onTo));
     const nc = st.clock < 12 ? st.clock + 24 : st.clock;
-    const asleep = clamp01((nc - 23) / 2.5) * (1 - 0.25 * clamp01((nc - 29.5) / 1.5));
+    const asleep = clamp01((nc - L.sleepFrom) / L.sleepSpread) * (1 - L.wakeShare * clamp01((nc - L.wakeFrom) / L.wakeSpread));
     const mins = Math.floor(st.clock * 60 + 1e-6);
     const hh = Math.floor(mins / 60) % 24;
     const mm = mins % 60;
@@ -665,7 +665,7 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
       `sun      ${f1(st.sunAlt)}° up, bearing ${Math.round(st.sunBearing)}°, ${st.rising ? 'rising' : 'setting'}`,
       `moon     ${f1(st.moonAlt)}° up, bearing ${Math.round(st.moonBearing)}°, ${phaseName}, ${Math.round(st.moonLit * 100)}% lit`,
       `mood     ${mood.describe(st)}`,
-      `lights   lamps ~${Math.round(dark * 90)}%, windows ~${Math.round(dark * 40 * (1 - 0.5 * asleep))}% (estimate)`,
+      `lights   lamps ~${Math.round(dark * (1 - L.lampsOut) * 100)}%, windows ~${Math.round(dark * L.windowsLit * (1 - L.sleepShare * asleep) * 100)}% (estimate)`,
       `music    ${musicOn ? `${flips.filter((f) => f.on).length} windows flipped, glow ${breath.toFixed(2)}, puddles ${Math.round(glassy * 100)}% glassy${lastCue ? `, last: ${lastCue}` : ''}` : 'waiting for the sound'}`,
       `street   ${stats.readySeconds === null ? 'building' : `built in ${stats.readySeconds.toFixed(1)} s`}${phase === 'building' && front ? ', updating shadows' : ''}  ${Math.round(stats.fps)} fps`,
     ];
