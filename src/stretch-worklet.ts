@@ -1,15 +1,20 @@
 // Live paulstretch-style stretch, running on the audio thread.
 //
-// Everything that comes in is kept in a rolling 20 second recording. Each
+// Everything that comes in is kept in a short rolling recording. Each
 // "layer" has its own playhead into that recording. For every slice it reads
 // one window of audio, keeps the loudness of each frequency, throws away the
 // timing (randomises the phases) and blends the slices back together. When
 // the playhead moves slower than real time, the sound melts into a haze; when
 // it stops, the sound holds.
 //
-// The recording never overwrites audio a layer still needs. When a slow
-// stretch or a hold would fall off the old end, new sound is skipped instead
-// until there's room again, so whatever is being held stays held.
+// The stretch stays close to live. A layer may drift a few seconds behind
+// (MAX_LAG_SECONDS); when it reaches its limit it jumps back to now. Each layer
+// picks a fresh random limit after every jump, so they refresh at different
+// moments and the haze keeps evolving instead of lurching.
+//
+// Hold freezes the current moment: each layer keeps the loudness of every
+// frequency from one slice and keeps re-randomising it. It no longer reads the
+// recording at all, which also skips half the maths while holding.
 //
 // The FFT work for each slice is spread across many small audio blocks rather
 // than done all at once, so no single block is much heavier than the others.
@@ -23,11 +28,12 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, ctor: unknown): void;
 
-const RING_SECONDS = 20;
+const RING_SECONDS = 10;
 const BLOCK = 128;
-// How close the recording may come to the oldest audio a layer still needs.
-// Keep this below the clamp margin in clampPlayhead, or the two fight.
-const PROTECT_MARGIN = BLOCK * 2;
+// Furthest a layer may fall behind live before it jumps back to now.
+const MAX_LAG_SECONDS = 6;
+// Layers sit this far apart, so they thicken the sound rather than echo.
+const LAYER_SPACING_SECONDS = 0.1;
 
 class FFT {
   readonly size: number;
@@ -98,12 +104,18 @@ class Layer {
   private tail: Float32Array; // second half of the previous slice, waiting to be blended
   private playing: Float32Array; // the hop currently being played out
   private next: Float32Array; // the hop being computed
+  private mag: Float32Array; // loudness of each frequency in the latest slice
+  private held = false; // true while `mag` is a frozen snapshot for hold
+  private lagLimit = 0; // this layer's current drift limit, in samples
+  readonly offset: number; // how far behind live this layer sits, in samples
   private readPos = 0;
   private step = 0;
   private readonly totalSteps: number;
   private readonly stepsPerBlock: number;
 
-  constructor(fft: FFT, playhead: number, stagger = 0) {
+  constructor(fft: FFT, playhead: number, index = 0, count = 1) {
+    const stagger = index / count;
+    this.offset = Math.round(index * LAYER_SPACING_SECONDS * sampleRate);
     this.fft = fft;
     this.n = fft.size;
     this.hop = this.n / 2;
@@ -113,6 +125,8 @@ class Layer {
     this.tail = new Float32Array(this.hop);
     this.playing = new Float32Array(this.hop);
     this.next = new Float32Array(this.hop);
+    this.mag = new Float32Array(this.hop);
+    this.pickLagLimit();
     // grab + forward stages + randomise + reorder + inverse stages + blend
     this.totalSteps = 2 * fft.stages + 4;
     const blocksPerHop = Math.max(1, this.hop / BLOCK);
@@ -122,6 +136,15 @@ class Layer {
     // don't all land on the same block.
     this.readPos = Math.floor((stagger * this.hop) / BLOCK) * BLOCK;
     this.step = this.totalSteps;
+  }
+
+  // Between half and all of the maximum, so layers jump at different moments.
+  private pickLagLimit() {
+    this.lagLimit = MAX_LAG_SECONDS * sampleRate * (0.5 + 0.5 * Math.random());
+  }
+
+  get holding() {
+    return this.held;
   }
 
   // Adds this layer's output for one block into `out`.
@@ -146,6 +169,24 @@ class Layer {
     const s = this.step++;
 
     if (s === 0) {
+      const holding = ctx.stretch === Infinity;
+      if (holding && this.held) {
+        // Holding: reuse the frozen loudness, skip the grab and forward FFT.
+        this.step = L + 2;
+        this.randomPhases();
+        return;
+      }
+      const live = ctx.newestStart(n) - this.offset;
+      if (holding || this.held) {
+        // Starting a hold freezes this moment; ending one comes back to now.
+        this.playhead = live;
+        this.held = false;
+      } else if (live - this.playhead > (ctx.stretch <= 1 ? 0 : this.lagLimit)) {
+        // Drifted too far behind: jump back to now. At 1x it never drifts on
+        // its own, so it would stay however late it was; snap it to live.
+        this.playhead = live;
+        this.pickLagLimit();
+      }
       // Grab one window of the recording at the playhead.
       const p = ctx.clampPlayhead(this.playhead, n);
       this.playhead = p;
@@ -162,17 +203,13 @@ class Layer {
     } else if (s <= L) {
       fft.stage(re, im, s - 1, false);
     } else if (s === L + 1) {
-      // Keep each frequency's loudness, give it a random phase. Only the
-      // positive frequencies are kept; doubling the real part later turns
-      // that back into a proper real signal.
-      re[0] = 0; im[0] = 0;
-      for (let k = 1; k < hop; k++) {
-        const mag = Math.sqrt(re[k] * re[k] + im[k] * im[k]); // hypot is much slower
-        const ph = Math.random() * 6.283185307179586;
-        re[k] = mag * Math.cos(ph);
-        im[k] = mag * Math.sin(ph);
-      }
-      for (let k = hop; k < n; k++) { re[k] = 0; im[k] = 0; }
+      // Keep each frequency's loudness. If we're holding, this slice becomes
+      // the frozen moment.
+      const mag = this.mag;
+      mag[0] = 0;
+      for (let k = 1; k < hop; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]); // hypot is much slower
+      if (ctx.stretch === Infinity) this.held = true;
+      this.randomPhases();
     } else if (s === L + 2) {
       fft.bitReverse(re, im);
     } else if (s <= 2 * L + 2) {
@@ -189,8 +226,22 @@ class Layer {
         next[i] = tail[i] + re[i] * win[i] * scale;
         tail[i] = re[i + hop] * win[i + hop] * scale;
       }
-      this.playhead += hop / ctx.stretch;
+      if (!this.held) this.playhead += hop / ctx.stretch;
     }
+  }
+
+  // Give each frequency its loudness from `mag` and a random phase. Only the
+  // positive frequencies are kept; doubling the real part later turns that
+  // back into a proper real signal.
+  private randomPhases() {
+    const { re, im, mag, n, hop } = this;
+    re[0] = 0; im[0] = 0;
+    for (let k = 1; k < hop; k++) {
+      const ph = Math.random() * 6.283185307179586;
+      re[k] = mag[k] * Math.cos(ph);
+      im[k] = mag[k] * Math.sin(ph);
+    }
+    for (let k = hop; k < n; k++) { re[k] = 0; im[k] = 0; }
   }
 }
 
@@ -198,6 +249,7 @@ interface StretchContext {
   ring: Float32Array;
   stretch: number;
   levelFix: number;
+  newestStart(n: number): number;
   clampPlayhead(p: number, n: number): number;
   analysisWindow(n: number): Float32Array;
   synthesisWindow(n: number): Float32Array;
@@ -205,7 +257,7 @@ interface StretchContext {
 
 class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   ring = new Float32Array(Math.round(RING_SECONDS * sampleRate));
-  written = 0; // total samples ever stored (skipped sound isn't counted)
+  written = 0; // total samples ever recorded
   stretch = 1;
   // Hann analysis loses some level; this brings it back to roughly the input level.
   levelFix = 1 / Math.sqrt(0.375);
@@ -226,7 +278,6 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   private statMax = 0;
   private inSq = 0;
   private outSq = 0;
-  private pausedBlocks = 0;
 
   constructor() {
     super();
@@ -262,15 +313,20 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
     const old = this.layers;
     this.layers = [];
     for (let i = 0; i < this.layerCount; i++) {
-      // Keep existing playheads where we can, so changing settings doesn't jump.
-      // New layers start a few seconds further back in the recording.
-      const p = old[i]?.playhead ?? (old[0]?.playhead ?? this.written - n) - i * 3 * sampleRate;
-      this.layers.push(new Layer(fft, p, i / this.layerCount));
+      // Keep existing playheads where we can, so changing settings doesn't
+      // jump. New layers start near live, a little apart from each other.
+      const p = old[i]?.playhead ?? this.newestStart(n) - i * LAYER_SPACING_SECONDS * sampleRate;
+      this.layers.push(new Layer(fft, p, i, this.layerCount));
     }
   }
 
+  // The latest position a whole window can be read from.
+  newestStart(n: number) {
+    return this.written - n;
+  }
+
   clampPlayhead(p: number, n: number) {
-    const newest = this.written - n; // can't read audio that hasn't arrived
+    const newest = this.newestStart(n); // can't read audio that hasn't arrived
     const oldest = this.written - this.ring.length + BLOCK * 4; // or audio already overwritten
     if (p > newest) p = newest;
     if (p < oldest) p = oldest;
@@ -309,22 +365,14 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
       const g = 1 / input.length;
       for (const ch of input) for (let i = 0; i < len; i++) mono[i] += ch[i] * g;
     }
-    for (let i = 0; i < len; i++) this.inSq += mono[i] * mono[i];
-    // Only store it if that doesn't overwrite audio a layer still needs.
-    // Otherwise skip this block: the held sound matters more than new sound.
     const ring = this.ring;
-    let oldestNeeded = Infinity;
-    for (const layer of this.layers) oldestNeeded = Math.min(oldestNeeded, Math.floor(layer.playhead));
-    if (this.written + len - ring.length + PROTECT_MARGIN <= oldestNeeded) {
-      let w = this.written % ring.length;
-      for (let i = 0; i < len; i++) {
-        ring[w] = mono[i];
-        if (++w === ring.length) w = 0;
-      }
-      this.written += len;
-    } else {
-      this.pausedBlocks++;
+    let w = this.written % ring.length;
+    for (let i = 0; i < len; i++) {
+      ring[w] = mono[i];
+      this.inSq += mono[i] * mono[i];
+      if (++w === ring.length) w = 0;
     }
+    this.written += len;
 
     // 2. Stretch: sum every layer. Uncorrelated layers add up in power, hence sqrt.
     const mix = this.mix;
@@ -342,18 +390,18 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
     if (dt > this.statMax) this.statMax = dt;
     if (++this.statBlocks >= Math.round((0.25 * sampleRate) / BLOCK)) {
       const samples = this.statBlocks * len;
-      const p0 = this.layers[0]?.playhead ?? this.written;
+      const first = this.layers[0];
+      const p0 = first?.playhead ?? this.written;
       this.port.postMessage({
         avgMs: this.statSum / this.statBlocks,
         maxMs: this.statMax,
         budgetMs: (len / sampleRate) * 1000,
         inRms: Math.sqrt(this.inSq / samples),
         outRms: Math.sqrt(this.outSq / samples),
-        behindSec: (this.written - p0) / sampleRate,
-        recordingPaused: this.pausedBlocks > 0,
+        behindSec: Math.max(0, this.written - p0) / sampleRate,
+        holding: first?.holding ?? false,
         timer: this.timer,
       });
-      this.pausedBlocks = 0;
       this.statBlocks = 0;
       this.statSum = 0;
       this.statMax = 0;

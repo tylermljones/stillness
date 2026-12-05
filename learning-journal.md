@@ -33,3 +33,20 @@
 - **Ring buffer:** a recording that loops round and writes over its oldest part, like a tape loop. Fine for live sound, but it means the oldest audio is always about to disappear.
 
 **Still to decide.** After a hold, letting go plays the held backlog at normal speed, so the sound stays about 20 seconds behind live from then on. We could add a gentle catch-up later if that matters.
+
+## 2026-12-05: Redesign, the stretch stays close to live
+
+**What Tyler noticed.** After the hold fix, it "had a mind of its own": the sound changed by itself, stop and the slider acted late or not at all, and the synths came back on by themselves after being stopped.
+
+**Why.** The hold fix stopped the stretch losing what it held, but a big stretch was still slowly working through a long backlog of the past. At 14x, 20 seconds of memory takes around 5 minutes to play out, so every control acted on sound minutes old. Earlier starts and stops came back much later, which sounded like it switching itself on.
+
+**The redesign (Tyler chose a 6 second limit).**
+- Each layer may drift at most about 6 seconds behind live (each picks a random limit between 3 and 6 s), then jumps back to now. They jump at different moments, so the haze keeps evolving.
+- Hold freezes the current moment. Each layer keeps the loudness of every frequency from one slice and keeps re-randomising it, without reading the recording. That also skips half the maths while holding.
+- Layers sit 0.1 s apart instead of 3 s, so they thicken the sound instead of echoing.
+- At 1x it sits right at live.
+- The recording is now 10 seconds, which is all it needs.
+
+**Tested in a browser (16384, 4 layers).** At 14x, stopping the synths went quiet within about 8 seconds. Hold kept holding after stop. Releasing came straight back to live, and restarting brought the sound back within a second or two. At 1x it was 0.4 s behind live, which is just the slice length.
+
+**Trade-off.** A big stretch can no longer slowly travel through a long stretch of the past. It's now a drifting haze of the last few seconds.

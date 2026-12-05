@@ -16,6 +16,7 @@ The phased build plan lives outside the repo; Phase 1 (this code) is the phone g
 - AudioWorklets need a secure context. `npm run phone` serves https on the LAN for phone tests.
 - Chrome's worklet scope has no `performance.now()`, only `Date.now()`. Use `AudioContext.playbackStats.underrunEvents` (Chrome) as the real dropout signal.
 - Stretch FFT work is spread one step per block on purpose: phones fail on the worst block, not the average.
+- The stretch stays within MAX_LAG_SECONDS of live and hold freezes a snapshot, on purpose: a long backlog made every control act minutes late.
 
 ## Checks
 - `npm run build` must pass.
