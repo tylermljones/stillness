@@ -214,3 +214,7 @@
 
 **New concept.**
 - **Gradient:** a colour that changes smoothly along a line. Each tail is a short line whose colour goes from the star's brightness to fully see-through.
+
+## 2026-12-05: A favicon of its own
+
+The site still had the default favicon from Vite (the build tool). The new one matches jnsy.studio's icon: the same near-black square, bone-coloured line and amber dot, all flat. Here the amber dot is a star with a short fading tail, like the stars in the field, and two tiny bone-coloured stars sit beside it. Both pages (the field and the test panel) already point at `public/favicon.svg`, so no other changes were needed.
