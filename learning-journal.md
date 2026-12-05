@@ -151,3 +151,18 @@
 - The arpeggio and glassy hits now run off the same clock, so they keep their timing in a hidden tab too (browsers also slow ordinary timers down to once a second there).
 
 **Tested in a browser,** pretending the tab was hidden after a hard stir: after 30 s energy was 0.76, after 60 s 0.19, after 90 s fully settled with the stretch at 58x. Chords, hits and arpeggio carried on throughout. Loudness unchanged, test panel fine, no errors.
+
+## 2026-12-05: Dorian and lydian only
+
+**What Tyler asked for.** Too many weird, atonal sounds. Only lydian and dorian scales; the key doesn't matter as long as each change follows on from the last. Keep the four-note seventh chords.
+
+**What changed.**
+- It now starts in **C dorian** (minor, but with a hopeful raised 6th) instead of C phrygian, whose note just above home is a semitone away and grinds.
+- Every key change is now one of two moves: step round the circle of fifths keeping the mode (one note changes), or keep the same seven notes and swap home between dorian and lydian (no notes change, the mood brightens or darkens). It can still travel anywhere over a long session, but only ever as dorian or lydian.
+- The one genuinely unstable chord in every key (half-diminished, the "horror film" chord) is never used now.
+
+**Tested in a browser.** 200 forced key changes: all dorian or lydian, 24 different keys visited, never more than one note changed, every change landed on a shared chord, no half-diminished chords. Loudness the same, no errors.
+
+**New concepts.**
+- **Dorian:** a minor mode with a raised 6th, so it's moody but not sad.
+- **Lydian:** a major mode with a raised 4th, which gives that floaty, dreamy, film-score lift.

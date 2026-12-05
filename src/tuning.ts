@@ -30,8 +30,8 @@ export const TUNING = {
   /** Minutes-scale: seconds between key shifts, one note at a time. */
   keyGapMin: 120,
   keyGapMax: 300,
-  /** Chance a key shift also moves the home note (otherwise only the mood shifts). */
-  tonicMoveChance: 0.35,
+  /** Chance a key shift swaps dorian and lydian on the same notes (otherwise it moves one note). */
+  modeSwapChance: 0.35,
   /** How much more often the home chord comes round than the others. */
   homeChordWeight: 3,
   /** Range the chord voices stay in (MIDI: 48 = C3, 64 = E4). */

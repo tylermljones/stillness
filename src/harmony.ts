@@ -1,10 +1,12 @@
 // The harmony engine. Makes no sound: it decides the key, the current chord
 // and where each chord voice moves, and tells the instruments.
 //
-// A key is a set of 7 notes plus a home note (tonic). Every few minutes the set
-// moves one step around the circle of fifths, which changes exactly one note,
-// so the music slides into the new key rather than jumping. The change only
-// lands on a chord that belongs to both keys (a pivot).
+// A key is a set of 7 notes plus a home note (tonic), and the home note always
+// makes it dorian or lydian (Tyler's choice: other modes sounded too strange).
+// Every few minutes the key moves: either one step around the circle of fifths
+// (exactly one note changes) or home swaps between the dorian and lydian notes
+// of the same set (no notes change). The change only lands on a chord that
+// belongs to both keys (a pivot), so it slides rather than jumps.
 //
 // Notes are MIDI numbers (60 = middle C). Pitch classes are 0 to 11 (0 = C).
 
@@ -13,12 +15,11 @@ import { TUNING as T } from './tuning.ts';
 const NAMES = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 const MODES = ['ionian', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'aeolian', 'locrian'];
 const MAJOR = [0, 2, 4, 5, 7, 9, 11];
-const LOCRIAN = 6; // the mode we never rest on: too unstable
+const DORIAN = 1;
+const LYDIAN = 3;
+const HALF_DIMINISHED = 6; // the chord on this scale step is too unstable: never used
 
 const pc = (n: number) => ((n % 12) + 12) % 12;
-/** Shortest distance between two pitch classes, 0 to 6. */
-const pcDistance = (a: number, b: number) => Math.min(pc(a - b), pc(b - a));
-const pick = <V>(list: V[]) => list[Math.floor(Math.random() * list.length)];
 const between = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
 
 export interface Key {
@@ -87,10 +88,10 @@ function permutations<V>(list: V[]): V[][] {
 }
 
 export function createHarmony() {
-  // C phrygian shares its notes with Ab major.
-  let key: Key = { root: 8, tonic: 0 };
+  // C dorian shares its notes with Bb major.
+  let key: Key = { root: 10, tonic: 0 };
   let chord = chordOn(scaleOf(key), modeIndex(key));
-  let voices = [48, 55, 58, 63]; // C3 G3 Bb3 Eb4
+  let voices = [48, 55, 58, 63]; // C3 G3 Bb3 Eb4: Cm7, the home chord
   let drone = 36; // C2
   let pendingKey: Key | null = null;
   let untilChord = between(T.chordGapMin, T.chordGapMax);
@@ -98,24 +99,24 @@ export function createHarmony() {
   const listeners: ((c: ChordChange) => void)[] = [];
 
   /**
-   * The next key: one step around the circle of fifths. Usually the home note
-   * stays as close as it can (so only the mood shifts); sometimes it moves to a
-   * natural neighbour (a fourth, fifth or the relative major/minor) so the
-   * home itself travels over a long session.
+   * The next key. Usually one step around the circle of fifths, keeping the
+   * mode (one note changes). Sometimes the same notes with home moved between
+   * dorian and lydian (no notes change, only the mood).
    */
   function nextKey(): Key {
+    if (Math.random() < T.modeSwapChance) {
+      const swapTo = modeIndex(key) === DORIAN ? LYDIAN : DORIAN;
+      return { root: key.root, tonic: scaleOf(key)[swapTo] };
+    }
     const root = pc(key.root + (Math.random() < 0.5 ? 7 : 5));
-    const scale = MAJOR.map((s) => pc(root + s));
-    const homes = scale.filter((_, i) => i !== LOCRIAN);
-    const neighbours = homes.filter((t) => [3, 4, 5].includes(pcDistance(t, key.tonic)));
-    if (neighbours.length && Math.random() < T.tonicMoveChance) return { root, tonic: pick(neighbours) };
-    const closest = Math.min(...homes.map((t) => pcDistance(t, key.tonic)));
-    return { root, tonic: pick(homes.filter((t) => pcDistance(t, key.tonic) === closest)) };
+    return { root, tonic: pc(root + MAJOR[modeIndex(key)]) };
   }
 
   function nextChord(): void {
     const scale = scaleOf(key);
-    let options = [0, 1, 2, 3, 4, 5, 6].map((d) => chordOn(scale, d)).filter((c) => c.degree !== chord.degree);
+    let options = [0, 1, 2, 3, 4, 5, 6]
+      .filter((d) => d !== chord.degree && d !== HALF_DIMINISHED)
+      .map((d) => chordOn(scale, d));
     let keyChanged = false;
     if (pendingKey) {
       // Pivot: only chords that live in both keys, then switch.
@@ -128,9 +129,9 @@ export function createHarmony() {
         keyChanged = true;
       }
     }
-    // Lean towards the home chord; the unstable chord on the locrian step only rarely.
+    // Lean towards the home chord.
     const home = modeIndex(key);
-    const weight = (c: Chord) => (c.degree === home ? T.homeChordWeight : c.degree === LOCRIAN ? 0.3 : 1);
+    const weight = (c: Chord) => (c.degree === home ? T.homeChordWeight : 1);
     const total = options.reduce((s, c) => s + weight(c), 0);
     let r = Math.random() * total;
     chord = options.find((c) => (r -= weight(c)) <= 0) ?? options[options.length - 1];
@@ -184,7 +185,7 @@ export function createHarmony() {
     get chordPcs() {
       return chord.pcs;
     },
-    /** e.g. "C phrygian" */
+    /** e.g. "C dorian" */
     get keyName() {
       return `${NAMES[key.tonic]} ${MODES[modeIndex(key)]}`;
     },
