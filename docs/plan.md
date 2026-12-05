@@ -83,8 +83,6 @@ Detailed plan agreed 5 Dec 2026. Our own code now decides *when* and *which* not
 - **5 Dec, hidden landscape (built):** position no longer reads straight axes. Each setting reads its own bumpy terrain (a faint tendency plus two random ripples per visit) that creeps over a few minutes. Wind pan mostly follows its own terrain.
 - **3b, loose time (built):** while stirred the arpeggio has a 2 s pulse whose tempo swells ±15% over about 40 s, notes landing up to 8% early or late. As it settles it blends into free time: each note after its own 1.5 to 5 s gap.
 - **3c, space (partly built):** a very subtle stereo delay (0.43 / 0.61 s, darkening repeats) then a 5 s generated reverb, both after the stretch, wetter when settled. Still to do: per-layer stereo in the stretch.
-- **3b, loose time:** a breathing pulse while stirring, dissolving into free time as it settles.
-- **3c, space:** stereo stretch (each layer placed left, right or centre) and a generated reverb.
 - **3d, new layers:** rain or droplets (beside the stretch) and a choir-like pad (formant filters, follows the chords, blooms when settled).
 - **3e, long play:** hour-long soak test, and resuming after the iPhone locks.
 
