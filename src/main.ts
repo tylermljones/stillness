@@ -1,7 +1,8 @@
 // stillness: stir the field to wake the sound; stop, and it settles.
 
 import './field.css';
-import { startEngine, type StretchStats } from './audio/engine.ts';
+import type { StretchStats } from './audio/engine.ts';
+import { openAudioContext } from './audio/context.ts';
 import { createMix } from './audio/mix.ts';
 import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
@@ -10,8 +11,6 @@ import { createStreet } from './street/street.ts';
 import { createSky, skyOptionsFromUrl } from './sky/sky.ts';
 import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
-import { createConductor } from './conductor.ts';
-import { createHits } from './hits.ts';
 import { TUNING } from './tuning.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -28,6 +27,8 @@ type Visual = {
   draw: (s: typeof stir.state, dt: number) => void;
   hold?: (seconds: number) => void;
   debug?: () => string[];
+  /** Loading progress, if it has any (the street does). */
+  stats?: { firstPicture: number | null };
   /** Small cues from the music (the street uses them; the star field doesn't). */
   music?: Music;
 };
@@ -57,11 +58,20 @@ function useStarsLabel<V>(v: V) {
   return v;
 }
 
+// The audio code that needs Strudel is big: load it in the background once the
+// street is showing (or after a few seconds), not with the page.
+let audioCode: Promise<typeof import('./audio/start.ts')> | null = null;
+const loadAudioCode = () => (audioCode ??= import('./audio/start.ts'));
+const pageStart = performance.now();
+
 async function enter() {
   enterBtn.disabled = true;
   try {
+    // Open the audio in the tap itself, before any waiting, or phones stay silent.
+    const opened = openAudioContext();
     field.hold?.(2); // let the audio start cleanly before building more of the street
-    const engine = await startEngine();
+    const { startEngine, createConductor, createHits } = await loadAudioCode();
+    const engine = await startEngine(opened);
     const { ctx, stretch } = engine;
     const harmony = createHarmony();
     const mix = createMix(engine, harmony);
@@ -143,6 +153,7 @@ function step(now: number) {
 let prevDraw = performance.now();
 function frame(now: number) {
   step(now);
+  if (!audioCode && (field.stats?.firstPicture != null || now - pageStart > 3000)) void loadAudioCode();
   field.draw(stir.state, Math.min((now - prevDraw) / 1000, 0.1));
   // Before the sound starts, the readout shows just the visuals.
   if (!audioFrame && !debugEl.hidden && field.debug) debugEl.textContent = field.debug().join('\n');

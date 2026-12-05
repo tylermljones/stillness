@@ -1,6 +1,7 @@
 import { initStrudel, initAudio, getAudioContext, getSuperdoughAudioController } from '@strudel/web';
 // `?worker&url` makes Vite bundle the worklet as its own file and give us its address.
 import stretchWorkletUrl from '../stretch-worklet.ts?worker&url';
+import type { OpenedAudio } from './context.ts';
 
 export interface Engine {
   ctx: AudioContext;
@@ -23,26 +24,13 @@ export interface StretchStats {
 }
 
 /**
- * Starts the audio: our own context, Strudel on top of it, and the stretch.
- * Must be called from inside a tap or click, or phones keep it silent.
+ * Starts the audio on a context opened in the tap (see context.ts): Strudel
+ * on top of it, and the stretch.
  */
-export async function startEngine(): Promise<Engine> {
-  if (!window.isSecureContext || typeof AudioWorkletNode === 'undefined') {
-    throw new Error(
-      'This browser blocks AudioWorklets here. The page needs to be opened over https (or on localhost).',
-    );
-  }
-
-  // iOS: play even with the silent switch on, where supported (Safari 16.4+).
-  const session = (navigator as { audioSession?: { type: string } }).audioSession;
-  if (session) session.type = 'playback';
-
+export async function startEngine({ ctx, resumed }: OpenedAudio): Promise<Engine> {
   // We make the audio context and hand it to Strudel. Strudel 1.4's start-up
   // closes whatever context already exists, even the one it's about to reuse,
   // so nothing may call getAudioContext() before initStrudel().
-  // Resume inside the tap itself, before any await, or iOS keeps it silent.
-  const ctx = new AudioContext();
-  const resumed = ctx.resume();
   await Promise.all([
     resumed,
     initStrudel({ audioContext: ctx }),

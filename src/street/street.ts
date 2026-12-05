@@ -32,9 +32,15 @@ import { createSillClock } from './sill-clock.ts';
 
 const T = TUNING.street;
 
+/** Loading and speed, for the debug readout. Times are seconds since the page started. */
 export interface StreetStats {
-  /** Seconds from page start until the street was built, or null while building. */
+  /** When each big shader finished compiling, or null while it's still going. */
+  compiled: { build: number | null; reflect: number | null; scene: number | null };
+  /** When the first (soft) picture showed, and when the full-size street was done. */
+  firstPicture: number | null;
   readySeconds: number | null;
+  /** The slowest frame while loading, in milliseconds. */
+  worstFrameMs: number;
   /** Frames per second, smoothed. */
   fps: number;
   /** Rows of the street built per frame at the moment. */
@@ -59,7 +65,15 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
 
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const stats: StreetStats = { readySeconds: null, fps: 60, stripRows: T.stripRowsStart };
+  const stats: StreetStats = {
+    compiled: { build: null, reflect: null, scene: null },
+    firstPicture: null,
+    readySeconds: null,
+    worstFrameMs: 0,
+    fps: 60,
+    stripRows: T.stripRowsStart,
+  };
+  const since = () => performance.now() / 1000; // page start is 0
   const { startProgram, tex, bindTex, makeTarget, dropTarget } = createGl(gl);
 
   // --- Programs ---
@@ -69,7 +83,10 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
   let build: Program | null = null;
   let reflect: Program | null = null;
   let scene: Program | null = null;
+  // start: nothing yet. compiling: waiting for the build shader. building: a street is being
+  // built (the scene shaders may still be compiling). ready: built and idle. failed: give up.
   let phase: 'start' | 'compiling' | 'building' | 'ready' | 'failed' = 'start';
+  let canDraw = false; // the scene and reflection shaders are compiled and fine
   gl.bindVertexArray(gl.createVertexArray());
 
   // --- The parts ---
@@ -105,9 +122,10 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
     fog.resize();
   }
 
-  function startBuild() {
+  /** Start building a street in the background. scale: a fraction of full size (the quick first picture). */
+  function startBuild(scale = 1) {
     if (back) dropTarget(back);
-    back = makeTarget(wantW, wantH, skyLight.key);
+    back = makeTarget(Math.max(1, Math.round(wantW * scale)), Math.max(1, Math.round(wantH * scale)), skyLight.key);
     buildY = 0;
     if (phase === 'ready') phase = 'building';
   }
@@ -120,7 +138,6 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
   });
 
   // --- Loading ---
-  const born = performance.now();
   let holdUntil = 0;
   let reveal = 0; // 0 dark fogged glass .. 1 the street showing
 
@@ -128,6 +145,24 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
   function hold(seconds: number) {
     holdUntil = performance.now() + seconds * 1000;
   }
+
+  /** Note when each shader finishes compiling; give up if one fails. False once failed. */
+  function poll() {
+    const c = stats.compiled;
+    for (const [name, prog] of [['build', build], ['reflect', reflect], ['scene', scene]] as const) {
+      if (c[name] !== null || !prog || !prog.ready()) continue;
+      if (!prog.ok()) {
+        phase = 'failed';
+        onFail();
+        return false;
+      }
+      c[name] = since();
+    }
+    canDraw = c.reflect !== null && c.scene !== null;
+    return true;
+  }
+
+  let stripScale = 1; // eases down while frames are slow, back up while quick
 
   function load(dt: number) {
     if (phase === 'start') {
@@ -138,21 +173,19 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
       phase = 'compiling';
       return;
     }
+    if (phase === 'failed' || !poll()) return;
     if (phase === 'compiling') {
-      if (!build!.ready() || !scene!.ready() || !reflect!.ready()) return;
-      if (!build!.ok() || !scene!.ok() || !reflect!.ok()) {
-        phase = 'failed';
-        onFail();
-        return;
-      }
+      // Start building as soon as the build shader is ready; the others carry on compiling.
+      if (stats.compiled.build === null) return;
       phase = 'building';
-      startBuild();
+      startBuild(T.firstBuildScale);
       return;
     }
     if (phase !== 'building' || !back || performance.now() < holdUntil) return;
-    // Size each strip to the frame rate: smaller if frames are slow, bigger if quick.
-    if (dt > 1 / 40) stats.stripRows = Math.max(T.stripRowsMin, Math.floor(stats.stripRows * 0.6));
-    else if (dt < 1 / 50) stats.stripRows = Math.min(back.h, Math.ceil(stats.stripRows * 1.4));
+    // A strip of about stripPixels pixels, fewer while frames are slow.
+    if (dt > 1 / 40) stripScale = Math.max(0.1, stripScale * 0.6);
+    else if (dt < 1 / 50) stripScale = Math.min(1, stripScale * 1.15);
+    stats.stripRows = Math.max(T.stripRowsMin, Math.round((T.stripPixels / back.w) * stripScale));
     const rows = Math.min(stats.stripRows, back.h - buildY);
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, back.gFbo);
     gl!.viewport(0, 0, back.w, back.h);
@@ -169,7 +202,9 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
       front = back;
       back = null;
       phase = 'ready';
-      stats.readySeconds ??= (performance.now() - born) / 1000;
+      // The quick soft picture is up: now build the full-size one behind it.
+      if (front.w < wantW || front.h < wantH) startBuild();
+      else stats.readySeconds ??= since();
     }
   }
 
@@ -192,6 +227,7 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
     fall = (fall + (reduceMotion ? dt * 0.3 : dt) * (1 + Math.abs(slant))) % 10000;
 
     if (dt > 0) stats.fps += (1 / dt - stats.fps) * 0.05;
+    if (stats.readySeconds === null && phase !== 'start') stats.worstFrameMs = Math.max(stats.worstFrameMs, dt * 1000);
 
     skyLight.update(dt);
     const mood = skyLight.mood;
@@ -204,10 +240,11 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
 
     // 1. Build the street, a strip at a time, until it's done.
     load(dt);
-    if (front) reveal = Math.min(1, reveal + dt / T.revealSeconds);
+    if (front && canDraw) reveal = Math.min(1, reveal + dt / T.revealSeconds);
 
     // 2. What moves.
-    if (front && scene && reflect) {
+    if (front && canDraw && scene && reflect) {
+      stats.firstPicture ??= since();
       gl!.bindFramebuffer(gl!.FRAMEBUFFER, front.reflFbo);
       gl!.viewport(0, 0, Math.ceil(front.w / 2), Math.ceil(front.h / 2));
       gl!.useProgram(reflect.p);
@@ -267,10 +304,13 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
 
   /** Lines for the debug readout (press D). */
   function debug() {
+    const c = stats.compiled;
+    const t = (v: number | null) => (v === null ? '...' : `${v.toFixed(1)} s`);
     return [
       ...skyLight.debugLines(),
       cues.debugLine(glassy),
-      `street   ${stats.readySeconds === null ? 'building' : `built in ${stats.readySeconds.toFixed(1)} s`}${phase === 'building' && front ? ', updating shadows' : ''}  ${Math.round(stats.fps)} fps`,
+      `street   ${stats.readySeconds === null ? 'building' : `built in ${stats.readySeconds.toFixed(1)} s`}${phase === 'building' && stats.readySeconds !== null ? ', updating shadows' : ''}  ${Math.round(stats.fps)} fps`,
+      `loading  compiled ${t(c.build)} build, ${t(c.reflect)} reflect, ${t(c.scene)} scene; first picture ${t(stats.firstPicture)}, full ${t(stats.readySeconds)}; worst frame ${Math.round(stats.worstFrameMs)} ms`,
     ];
   }
 

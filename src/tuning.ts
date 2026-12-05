@@ -184,19 +184,23 @@ export const TUNING = {
   // --- Overall ---
   masterLevel: 0.9,
 
-  // --- The street through the window (visual sketch, open /?street) ---
+  // --- The street through the window (the main view) ---
   street: {
     /** Scene detail: most scene pixels per screen pixel, and a cap on the total (phones). */
     sceneScale: 1,
     sceneMaxPixels: 1_100_000,
     /** Glass and frame detail: most device pixels per screen pixel. */
     glassScale: 1.5,
-    /** The street is built once, a strip at a time. Rows per frame to start with, and the fewest;
-     *  it grows while frames stay quick and shrinks when they slow. */
+    /** The street is built in the background, a strip at a time: about this many pixels per frame,
+     *  fewer while frames are slow, never fewer than stripRowsMin rows. */
+    stripPixels: 40_000,
     stripRowsStart: 8,
     stripRowsMin: 4,
+    /** The first build is at this fraction of full width and height (a quick soft picture behind
+     *  the fog), then a full-size one replaces it in the background. 1 = full size straight away. */
+    firstBuildScale: 0.5,
     /** Seconds the street takes to fade in through the glass once it's built. */
-    revealSeconds: 2.5,
+    revealSeconds: 1.5,
     /** Fog grid cell size in screen pixels: bigger is cheaper and softer. */
     fogCell: 10,
     /** Once wiped: seconds before the fog starts to return, then seconds to fog over fully. */

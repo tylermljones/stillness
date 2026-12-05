@@ -357,3 +357,21 @@ The street's main file had grown to about 675 lines doing eight different jobs, 
 **New concept: "dependency injection".** Instead of a part reaching out and grabbing what it needs (like the sky reading the address itself), it's handed what it needs by whoever creates it. That makes each part easier to test and swap.
 
 **Checked:** the shader code is identical, the debug readout matches exactly at three test times, music cues still work, wiping the fog works, `?cast` still parks the car and walker, resizing rebuilds, the star field still takes over without WebGL, and all four pages load with no errors.
+
+## 2026-12-05: Faster loading
+
+Tyler, on his Windows PC: the street takes too long to appear and the page feels sluggish while it loads.
+
+**What was happening.** The page waited for all three big shaders (the drawing programs for the graphics chip) to finish compiling before doing anything, then drew the whole street at full size, a strip at a time, then faded it in over 2.5 seconds. Meanwhile it was also downloading and starting the audio library (Strudel, about 550 KB, five times the rest of the page) even though nobody had pressed enter yet. On Windows, Chrome translates shaders for Direct3D, which can take seconds for big ones like ours.
+
+**What changed:**
+- Building starts as soon as the first shader is ready; the other two keep compiling meanwhile.
+- The first picture is built at half width and height (a quarter of the work), shown behind the fog, then a full-size one is quietly built and swapped in.
+- Strips are a steady size (about 40,000 pixels a frame), shrinking if frames slow, instead of growing until frames stall.
+- The audio library loads in the background once the street is showing, not with the page. The first download drops from about 660 KB to about 110 KB. To keep phones happy, the audio is still switched on in the tap itself, before waiting for that code.
+- The fade-in is 1.5 s instead of 2.5 s.
+- The debug readout has a new "loading" line: when each shader finished compiling, when the first picture showed, when the full one was done, and the slowest frame.
+
+**Checked.** In my test browser (which draws in software, so everything is far slower than a real PC) the first picture now shows after about 5 seconds instead of about 20. The finished street, readout and sound are unchanged; the test panel still works.
+
+**New concept: "code splitting".** Splitting the page's code into pieces so the browser only downloads what it needs right now, and fetches the rest later.

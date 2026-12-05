@@ -2,6 +2,7 @@ import './style.css';
 // Phase 1 test panel, kept at /test.html for diagnosing phones.
 import { note, stack, hush } from '@strudel/web';
 import { startEngine, type StretchStats } from './audio/engine.ts';
+import { openAudioContext } from './audio/context.ts';
 import { loadPercent, meterLevel } from './audio/stats.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -53,7 +54,7 @@ function fail(msg: string) {
 async function enter() {
   enterBtn.disabled = true;
   try {
-    const { ctx, strudelOut, stretch } = await startEngine();
+    const { ctx, strudelOut, stretch } = await startEngine(openAudioContext());
     const analyser = new AnalyserNode(ctx, { fftSize: 2048 });
     strudelOut.connect(stretch);
     stretch.connect(analyser);
