@@ -119,3 +119,23 @@
 **New concepts.**
 - **Single responsibility:** each piece of code should have one reason to change. Easier to find things and safer to edit.
 - **DRY (don't repeat yourself):** keep each rule or number in one place, so changing it once changes it everywhere.
+
+## 2026-12-05: Phase 3a, gliding chords and a wandering key
+
+**What Tyler asked for.** Background chords that glide between random chords, and a key that shifts over time but still feels natural. He chose "wander freely": it may drift anywhere, including brighter moods. (He also asked for looser timing; that's the next step.)
+
+**What changed.**
+- **A harmony engine** (`src/harmony.ts`) now makes the musical decisions. It makes no sound itself; it tells the instruments what to play.
+- **Chords** change every 8 to 20 seconds (a bit sooner while stirring), picked at random from the current key, leaning towards the home chord and never repeating. Each voice moves to the nearest note of the new chord, so most move a step or stay put.
+- **The chord pad and drone** are rebuilt as the browser's own oscillators, so they can actually *glide* in pitch, over 2 to 6 seconds per change. Strudel can't slide pitch.
+- **The key** moves every 2 to 5 minutes by changing exactly one note. The change only happens on a chord that belongs to both keys, so you slide into the new key through a shared door. Usually the home note stays and only the mood shifts (phrygian to minor, say); about a third of the time the home note moves to a close neighbour, so over a long session it really travels.
+- **The arpeggio and glassy hits** now pick their notes from whatever key and chord are current. The arpeggio moved off Strudel's grid onto our own scheduler, which sets up the looser timing next.
+- Loudness matched to before.
+
+**Tested in a browser.** Chords changed every 13 to 20 seconds with no repeats. Pitch never moved more than a quarter of a semitone per quarter second (smooth glides, no jumps). Twenty forced key changes: every one changed exactly one note and landed on a shared chord; the home note travelled C, Db, E. No errors.
+
+**New concepts.**
+- **Voice leading:** moving each note of a chord to the nearest note of the next chord. It's why some chord changes feel like a gentle shift and others like a jump cut.
+- **Circle of fifths:** keys arranged so neighbours differ by just one note. Stepping round it one place at a time is the smoothest possible key change.
+- **Pivot chord:** a chord that belongs to both the old and new key, used as the doorway between them.
+- **Modes:** the same seven notes with a different home note give different moods, from bright (lydian, ionian) to dark (aeolian, phrygian).

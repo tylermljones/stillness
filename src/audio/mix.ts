@@ -1,10 +1,13 @@
 // The field's audio graph, and how the live settings drive it each frame.
 //
-//  Strudel ─┬─ dry ───────────────┐
-//           └─ stretch ─ wet ─────┤
-//  wind ──────────────────────────┼─ master ─ limiter ─ meter ─ speakers
+//  Strudel (arpeggio, hits) ─┐
+//  pad (chords, drone) ──────┴─ music ─┬─ dry ───────────────┐
+//                                      └─ stretch ─ wet ─────┤
+//  wind ─────────────────────────────────────────────────────┼─ master ─ limiter ─ meter ─ speakers
 
 import type { Engine } from './engine.ts';
+import type { Harmony } from '../harmony.ts';
+import { createPad, type Pad } from './pad.ts';
 import { createWind } from './wind.ts';
 import { live } from '../mapping.ts';
 import { TUNING as T } from '../tuning.ts';
@@ -12,11 +15,13 @@ import { TUNING as T } from '../tuning.ts';
 export interface Mix {
   /** Listens to the final output, for the debug readout. */
   meter: AnalyserNode;
+  pad: Pad;
   /** Push the current `live` settings into the audio. Call every frame. */
   update(dt: number, now: number): void;
 }
 
-export function createMix({ ctx, strudelOut, stretch }: Engine): Mix {
+export function createMix({ ctx, strudelOut, stretch }: Engine, harmony: Harmony): Mix {
+  const music = new GainNode(ctx);
   const dry = new GainNode(ctx, { gain: 0 });
   const wet = new GainNode(ctx, { gain: 0 });
   const master = new GainNode(ctx, { gain: 0 });
@@ -30,9 +35,13 @@ export function createMix({ ctx, strudelOut, stretch }: Engine): Mix {
   });
   const meter = new AnalyserNode(ctx, { fftSize: 1024 });
   const wind = createWind(ctx);
+  const pad = createPad(ctx, harmony);
+  harmony.onChord((c) => pad.change(c));
 
-  strudelOut.connect(dry).connect(master);
-  strudelOut.connect(stretch).connect(wet).connect(master);
+  strudelOut.connect(music);
+  pad.output.connect(music);
+  music.connect(dry).connect(master);
+  music.connect(stretch).connect(wet).connect(master);
   wind.output.connect(master);
   master.connect(limiter).connect(meter).connect(ctx.destination);
 
@@ -45,7 +54,9 @@ export function createMix({ ctx, strudelOut, stretch }: Engine): Mix {
 
   return {
     meter,
+    pad,
     update(dt, now) {
+      pad.update(live.chordLpf, live.droneGain);
       // Equal-power blend, so the level doesn't dip in the middle.
       const t = ctx.currentTime;
       dry.gain.setTargetAtTime(Math.sin((live.dry * Math.PI) / 2), t, 0.4);

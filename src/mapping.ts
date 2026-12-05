@@ -1,4 +1,4 @@
-// Turns the stir into sound settings. `live` is read by the Strudel patterns
+// Turns the stir into sound settings. `live` is read by the instruments
 // (through `ref`) and by the audio graph each frame.
 //
 // Energy (how stirred up it is) sets the stretch, the plain/stretched blend,

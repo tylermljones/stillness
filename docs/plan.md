@@ -77,6 +77,14 @@ Goal: find out whether stirring *feels* good, before any polish.
 
 ### Phase 3: the sound world
 
+Detailed plan agreed 5 Dec 2026. Our own code now decides *when* and *which* notes; Strudel just plays the short ones (arpeggio, hits); gliding sounds (chords, drone, choir) are plain Web Audio. Steps, each with a preview:
+
+- **3a, harmony (built):** chords glide between random chords from the current key every 8 to 20 s, with smooth voice leading. The key drifts one note at a time every 2 to 5 minutes around the circle of fifths ("wander freely": any mood except locrian), landing on a chord both keys share. Sometimes the home note moves too.
+- **3b, loose time:** a breathing pulse while stirring, dissolving into free time as it settles.
+- **3c, space:** stereo stretch (each layer placed left, right or centre) and a generated reverb.
+- **3d, new layers:** rain or droplets (beside the stretch) and a choir-like pad (formant filters, follows the chords, blooms when settled).
+- **3e, long play:** hour-long soak test, and resuming after the iPhone locks.
+
 Goal: make it beautiful, and make the settled state last for hours.
 
 - Stereo: the stretch gives slightly different haze to left and right, for width (cheap to do).

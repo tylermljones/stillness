@@ -18,15 +18,34 @@ export const TUNING = {
   /** Smoothing for where in the field you're stirring, in seconds. */
   positionSmoothing: 0.6,
 
-  // --- Tempo ---
-  /** 2 = everything at half speed. */
-  tempoDivide: 2,
+  // --- Harmony ---
+  /** Seconds between chord changes (random in this range)... */
+  chordGapMin: 8,
+  chordGapMax: 20,
+  /** ...arriving up to this much sooner at full stir (0.6 = 60% faster). */
+  chordStirHurry: 0.6,
+  /** Seconds each chord change takes to glide (random in this range). */
+  glideMin: 2,
+  glideMax: 6,
+  /** Minutes-scale: seconds between key shifts, one note at a time. */
+  keyGapMin: 120,
+  keyGapMax: 300,
+  /** Chance a key shift also moves the home note (otherwise only the mood shifts). */
+  tonicMoveChance: 0.35,
+  /** How much more often the home chord comes round than the others. */
+  homeChordWeight: 3,
+  /** Range the chord voices stay in (MIDI: 48 = C3, 64 = E4). */
+  chordLow: 48,
+  chordHigh: 64,
 
   // --- Glassy hits ---
   /** A single glassy note at a random moment, every this many seconds. */
   hitGapMin: 4,
   hitGapMax: 6,
   hitLevel: 0.1,
+  /** Range the hits are drawn from (MIDI: 72 = C5, 87 = Eb6). */
+  hitLow: 72,
+  hitHigh: 87,
 
   // --- Hidden axes ---
   // Each setting reads the field along its own direction, in degrees:
@@ -60,10 +79,21 @@ export const TUNING = {
   chordDarkBias: 1.6,
   /** How much a full stir opens the chord filter (0.3 = 30% brighter). */
   chordStirLift: 0.3,
+  /** Level of each chord voice, how far apart its two sawtooths are tuned, and how much it breathes. */
+  padVoiceLevel: 0.03,
+  padDetuneCents: 7,
+  padBreath: 0.15,
 
   // --- Arpeggio ---
-  /** Cycles per run of 8 notes. 4 is about one note a second. */
-  arpSlow: 4,
+  /** Seconds between notes. */
+  arpBeat: 2,
+  arpLevel: 0.24,
+  /** Range the melody moves in (MIDI: 72 = C5, 84 = C6). */
+  arpLow: 72,
+  arpHigh: 84,
+  /** Chance of a note leaping up an octave, and of a note being played twice. */
+  arpLeapChance: 0.12,
+  arpDoubleChance: 0.1,
   /** Share of notes that play, settled and stirred (before the position axis). */
   arpSettled: 0.25,
   arpStirred: 0.9,
@@ -90,6 +120,8 @@ export const TUNING = {
   // --- Drone ---
   droneQuiet: 0.2,
   droneFull: 0.4,
+  /** Overall drone level relative to the two values above. */
+  droneScale: 0.25,
 
   // --- Randomness ---
   /**

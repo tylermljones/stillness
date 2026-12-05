@@ -7,9 +7,9 @@ import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
 import { createField } from './field.ts';
 import { live, updateMapping } from './mapping.ts';
-import { piece } from './patterns.ts';
+import { createHarmony, type Harmony } from './harmony.ts';
+import { startConductor } from './conductor.ts';
 import { startHits } from './hits.ts';
-import { TUNING as T } from './tuning.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('field');
@@ -26,24 +26,27 @@ async function enter() {
   try {
     const engine = await startEngine();
     const { ctx, stretch } = engine;
-    const mix = createMix(engine);
-    piece().slow(T.tempoDivide).play();
+    const harmony = createHarmony();
+    const mix = createMix(engine, harmony);
 
     const hits: number[] = [];
-    startHits(ctx, () => hits.push(performance.now()));
+    const notes: number[] = [];
+    startHits(ctx, harmony, () => hits.push(performance.now()));
+    startConductor(ctx, harmony, (when) => notes.push(when));
 
     let stats: StretchStats | null = null;
     stretch.port.onmessage = (e: MessageEvent<StretchStats>) => (stats = e.data);
     const meterBuf = new Float32Array(mix.meter.fftSize);
 
     audioFrame = (dt, now) => {
+      harmony.update(dt, stir.state.energy);
       updateMapping(stir.state);
       mix.update(dt, now);
-      if (!debugEl.hidden) debugEl.textContent = debugText(meterLevel(mix.meter, meterBuf), stats, ctx);
+      if (!debugEl.hidden) debugEl.textContent = debugText(meterLevel(mix.meter, meterBuf), stats, ctx, harmony);
     };
 
     // For tests and poking around in the browser console.
-    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stir: stir.state, live, hits };
+    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stir: stir.state, live, hits, notes, harmony, pad: mix.pad };
     intro.hidden = true;
   } catch (err) {
     console.error(err);
@@ -53,12 +56,13 @@ async function enter() {
   }
 }
 
-function debugText(out: number, s: StretchStats | null, ctx: AudioContext) {
+function debugText(out: number, s: StretchStats | null, ctx: AudioContext, h: Harmony) {
   const st = stir.state;
   const f = (v: number) => v.toFixed(2);
   return [
     `energy   ${f(st.energy)}   settle ${Math.round(st.settle * 100)}%`,
     `gust     ${f(st.gust)}`,
+    `key      ${h.keyName}  chord ${h.chordName}  next chord ${Math.round(h.secondsToChord)} s, key ${Math.round(h.secondsToKey)} s`,
     `where    x ${f(st.x)}  y ${f(st.y)}`,
     `axes     ${Object.entries(live.axes).map(([k, v]) => `${k} ${f(v)}`).join('  ')}`,
     `chords   ${Math.round(live.chordLpf)} Hz   arp ${f(live.arpChance)}   drone ${f(live.droneGain)}`,

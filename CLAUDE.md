@@ -9,8 +9,9 @@ The design and build plan is `docs/plan.md` (the original was lost, so keep it c
 - `@strudel/web` for patterns, **synths only**: no sample packs, no audio files, nothing recorded.
 - Our own paulstretch-style stretch in `src/stretch-worklet.ts` (AudioWorklet, hand-written FFT, no extra deps).
 - Two pages: `index.html` + `src/main.ts` is the field; `test.html` + `src/test-panel.ts` is the Phase 1 test panel, kept for phone diagnostics. Both start audio through `src/audio/engine.ts`. The field's graph and per-frame audio control live in `src/audio/mix.ts`; shared meter maths in `src/audio/stats.ts`.
-- The stir: `src/energy.ts` (pointer to energy and gust), `src/mapping.ts` (to sound settings in `live`), `src/patterns.ts` (Strudel layers read `live` through `ref`). All tunable numbers live in `src/tuning.ts`.
-- Position controls are deliberately hidden: each setting reads the field along its own slanted axis, jittered per visit, and everything drifts slightly. Tyler wants nothing blatantly obvious; keep it that way. Chord filter must never exceed 4 kHz. Key is C phrygian. Chimes were removed on purpose.
+- The stir: `src/energy.ts` (pointer to energy and gust), `src/mapping.ts` (to sound settings in `live`). All tunable numbers live in `src/tuning.ts`.
+- Phase 3 music: `src/harmony.ts` decides key, chords and voice leading (no sound). `src/audio/pad.ts` (chords + drone) is Web Audio so pitch can glide. `src/conductor.ts` (arpeggio) and `src/hits.ts` play short notes via Strudel's `superdough()`; Strudel patterns and `.play()` are no longer used. Everything musical feeds one music bus into dry + stretch.
+- Position controls are deliberately hidden: each setting reads the field along its own slanted axis, jittered per visit, and everything drifts slightly. Tyler wants nothing blatantly obvious; keep it that way. Chord filter must never exceed 4 kHz. Key starts in C phrygian and drifts one note at a time (Tyler chose "wander freely"). Chimes were removed on purpose.
 - Wind (`src/audio/wind.ts`) is plain Web Audio on purpose: Strudel noise is per-note with a fixed filter, so it can't sweep. Noise layers go beside the stretch, not through it.
 - Licence AGPL-3.0-or-later (Strudel is AGPL).
 
