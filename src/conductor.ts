@@ -28,8 +28,11 @@ function play(midi: number, when: number, velocity: number) {
   ).catch((err) => console.error(err));
 }
 
-/** Starts the arpeggio. `onNote` hears each note's audio time (for tests). */
-export function startConductor(ctx: AudioContext, harmony: Harmony, onNote?: (when: number) => void) {
+/**
+ * Starts the arpeggio. Call `tick()` often (every frame, or on the audio
+ * heartbeat when the tab is hidden). `onNote` hears each note's audio time.
+ */
+export function createConductor(ctx: AudioContext, harmony: Harmony, onNote?: (when: number) => void) {
   let last = 72; // C5: where the melody line currently sits
   let next = ctx.currentTime + 1;
 
@@ -42,8 +45,8 @@ export function startConductor(ctx: AudioContext, harmony: Harmony, onNote?: (wh
     return last;
   }
 
-  // Look ahead every 50 ms and book any note due soon.
-  window.setInterval(() => {
+  // Book any note due soon.
+  function tick() {
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime;
     if (next < now) next = now + AHEAD; // after a pause, don't rush to catch up
@@ -58,5 +61,7 @@ export function startConductor(ctx: AudioContext, harmony: Harmony, onNote?: (wh
       }
       next += T.arpBeat;
     }
-  }, 50);
+  }
+
+  return { tick };
 }

@@ -278,6 +278,7 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   private statMax = 0;
   private inSq = 0;
   private outSq = 0;
+  private tickBlocks = 0;
 
   constructor() {
     super();
@@ -384,7 +385,14 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
     for (const ch of outputs[0]) ch.set(mix.subarray(0, len));
     for (let i = 0; i < len; i++) this.outSq += mix[i] * mix[i];
 
-    // 4. Stats.
+    // 4. Heartbeat. The audio thread keeps running when the tab is hidden, but
+    // the page's animation timer stops, so the page uses this to keep time.
+    if (++this.tickBlocks >= Math.round((0.05 * sampleRate) / BLOCK)) {
+      this.tickBlocks = 0;
+      this.port.postMessage('tick');
+    }
+
+    // 5. Stats.
     const dt = this.now() - t0;
     this.statSum += dt;
     if (dt > this.statMax) this.statMax = dt;

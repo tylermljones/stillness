@@ -139,3 +139,15 @@
 - **Circle of fifths:** keys arranged so neighbours differ by just one note. Stepping round it one place at a time is the smoothest possible key change.
 - **Pivot chord:** a chord that belongs to both the old and new key, used as the doorway between them.
 - **Modes:** the same seven notes with a different home note give different moods, from bright (lydian, ionian) to dark (aeolian, phrygian).
+
+## 2026-12-05: Fix, settling stalled in a background tab
+
+**What Tyler noticed.** Leave the mouse still and the stretch comes in. But stir, then switch to another tab, and it stayed stuck in the plain, unstretched sound.
+
+**Why.** Browsers pause the animation timer (the thing that redraws the screen about 60 times a second) when a tab is hidden, to save battery. Our "how settled are we" clock ran on that timer, so in a hidden tab time simply stopped. The sound kept playing, but frozen at whatever energy it had when you left.
+
+**What changed.**
+- The audio thread (which browsers never pause, or the music would stop) now sends a tiny "tick" about 20 times a second. When the tab is hidden, those ticks drive the settle instead.
+- The arpeggio and glassy hits now run off the same clock, so they keep their timing in a hidden tab too (browsers also slow ordinary timers down to once a second there).
+
+**Tested in a browser,** pretending the tab was hidden after a hard stir: after 30 s energy was 0.76, after 60 s 0.19, after 90 s fully settled with the stretch at 58x. Chords, hits and arpeggio carried on throughout. Loudness unchanged, test panel fine, no errors.

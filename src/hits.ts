@@ -28,36 +28,35 @@ function glass(midi: number, when: number, level: number) {
   ).catch((err) => console.error(err));
 }
 
-/** Starts the hits. `onHit` is told each time one plays (handy for tests). */
-export function startHits(ctx: AudioContext, harmony: Harmony, onHit?: () => void) {
-  let timer = 0;
+/**
+ * Starts the hits. Call `tick()` often (every frame, or on the audio heartbeat
+ * when the tab is hidden). Timing runs on the audio clock, so it holds steady
+ * in a background tab. `onHit` is told each time one plays (handy for tests).
+ */
+export function createHits(ctx: AudioContext, harmony: Harmony, onHit?: () => void) {
+  const AHEAD = 0.1; // seconds: book each hit a little ahead, for steady timing
 
-  const schedule = () => {
-    // Mostly 4 to 6 s apart, now and then a little longer, so it never ticks like a clock.
-    let gap = T.hitGapMin + Math.random() * (T.hitGapMax - T.hitGapMin);
-    if (Math.random() < 0.15) gap += Math.random() * 1.5;
-    timer = window.setTimeout(fire, gap * 1000);
+  // Mostly 4 to 6 s apart, now and then a little longer, so it never ticks like a clock.
+  const gap = () => {
+    let g = T.hitGapMin + Math.random() * (T.hitGapMax - T.hitGapMin);
+    if (Math.random() < 0.15) g += Math.random() * 1.5;
+    return g;
   };
+  let nextAt = ctx.currentTime + gap();
 
-  const fire = () => {
-    if (ctx.state === 'running') {
-      const when = ctx.currentTime + 0.1; // a little ahead, for steady timing
-      const level = T.hitLevel * (0.7 + Math.random() * 0.3);
-      // Notes from whatever key the harmony engine is in right now.
-      const notes = harmony.keyNotes(T.hitLow, T.hitHigh);
-      glass(pick(notes), when, level);
-      // Now and then, a second note a moment later: a soft dyad.
-      if (Math.random() < 0.15) glass(pick(notes), when + 0.05 + Math.random() * 0.15, level * 0.7);
-      onHit?.();
-    }
-    schedule();
-  };
+  function tick() {
+    const now = ctx.currentTime;
+    if (ctx.state !== 'running' || now < nextAt - AHEAD) return;
+    if (nextAt < now) nextAt = now + AHEAD; // after a pause, don't fire a backlog
+    const level = T.hitLevel * (0.7 + Math.random() * 0.3);
+    // Notes from whatever key the harmony engine is in right now.
+    const notes = harmony.keyNotes(T.hitLow, T.hitHigh);
+    glass(pick(notes), nextAt, level);
+    // Now and then, a second note a moment later: a soft dyad.
+    if (Math.random() < 0.15) glass(pick(notes), nextAt + 0.05 + Math.random() * 0.15, level * 0.7);
+    onHit?.();
+    nextAt += gap();
+  }
 
-  // Pause while the tab is hidden, so hits don't bunch up on return.
-  document.addEventListener('visibilitychange', () => {
-    window.clearTimeout(timer);
-    if (!document.hidden) schedule();
-  });
-
-  schedule();
+  return { tick };
 }

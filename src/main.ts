@@ -8,8 +8,8 @@ import { createStir } from './energy.ts';
 import { createField } from './field.ts';
 import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
-import { startConductor } from './conductor.ts';
-import { startHits } from './hits.ts';
+import { createConductor } from './conductor.ts';
+import { createHits } from './hits.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>('field');
@@ -31,17 +31,24 @@ async function enter() {
 
     const hits: number[] = [];
     const notes: number[] = [];
-    startHits(ctx, harmony, () => hits.push(performance.now()));
-    startConductor(ctx, harmony, (when) => notes.push(when));
+    const hitter = createHits(ctx, harmony, () => hits.push(performance.now()));
+    const conductor = createConductor(ctx, harmony, (when) => notes.push(when));
 
     let stats: StretchStats | null = null;
-    stretch.port.onmessage = (e: MessageEvent<StretchStats>) => (stats = e.data);
+    stretch.port.onmessage = (e: MessageEvent<StretchStats | 'tick'>) => {
+      // The heartbeat keeps the piece moving while the tab is hidden.
+      if (e.data === 'tick') {
+        if (document.hidden) step(performance.now());
+      } else stats = e.data;
+    };
     const meterBuf = new Float32Array(mix.meter.fftSize);
 
     audioFrame = (dt, now) => {
       harmony.update(dt, stir.state.energy);
       updateMapping(stir.state);
-      mix.update(dt, now);
+      mix.update(Math.min(dt, 0.1), now);
+      conductor.tick();
+      hitter.tick();
       if (!debugEl.hidden) debugEl.textContent = debugText(meterLevel(mix.meter, meterBuf), stats, ctx, harmony);
     };
 
@@ -77,15 +84,24 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext, h: Ha
   ].join('\n');
 }
 
-// One loop drives the stir, the sound settings and the visuals.
+// One step moves the stir and the sound on by however much real time has
+// passed. While visible it runs every animation frame; while hidden the
+// browser stops those, so the audio thread's heartbeat runs it instead.
 let audioFrame: ((dt: number, now: number) => void) | null = null;
 let prev = performance.now();
-function frame(now: number) {
+function step(now: number) {
   const dt = (now - prev) / 1000;
+  if (dt <= 0) return;
   prev = now;
   stir.update(dt);
-  audioFrame?.(Math.min(dt, 0.1), now);
-  field.draw(stir.state, Math.min(dt, 0.1));
+  audioFrame?.(dt, now);
+}
+
+let prevDraw = performance.now();
+function frame(now: number) {
+  step(now);
+  field.draw(stir.state, Math.min((now - prevDraw) / 1000, 0.1));
+  prevDraw = now;
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

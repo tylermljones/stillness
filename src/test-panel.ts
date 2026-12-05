@@ -106,7 +106,8 @@ function watch(ctx: AudioContext, node: AudioWorkletNode, analyser: AnalyserNode
   const dropoutsAtStart =
     (ctx as { playbackStats?: { underrunEvents: number } }).playbackStats?.underrunEvents ?? 0;
 
-  node.port.onmessage = (e: MessageEvent<StretchStats>) => {
+  node.port.onmessage = (e: MessageEvent<StretchStats | 'tick'>) => {
+    if (e.data === 'tick') return; // heartbeat, only the field uses it
     const s = e.data;
     recentPeaks.push(s.maxMs);
     if (recentPeaks.length > 12) recentPeaks.shift();

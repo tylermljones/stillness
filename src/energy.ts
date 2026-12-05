@@ -69,9 +69,11 @@ export function createStir(el: HTMLElement) {
 
   /** Advance by dt seconds. Call once per animation frame. */
   function update(dt: number) {
-    dt = Math.min(dt, 0.1); // a hidden tab can hand us a huge gap
-    const vx = dx / dt;
-    const vy = dy / dt;
+    // dt is real elapsed time, so settling keeps pace even if updates come
+    // slowly (a hidden tab). Speed just needs a sensible floor to divide by.
+    const vdt = Math.max(dt, 1 / 240);
+    const vx = dx / vdt;
+    const vy = dy / vdt;
     dx = 0;
     dy = 0;
     state.vx = vx;
