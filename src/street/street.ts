@@ -541,7 +541,12 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   let time = 0;
   let rain = T.rainSettled;
   let slant = 0;
-  let fall = 0; // the rain's fall so far: speeds up with a gust, never goes back
+  let fall = 0;
+  // The clock on the sill: 12 or 24 hour, as the device shows its own clock.
+  const twelve = new Intl.DateTimeFormat(undefined, { hour: 'numeric' }).resolvedOptions().hourCycle?.startsWith('h1') ?? false;
+  let clockReadAt = -1e9;
+  let digits = [0, 0, 0, 0];
+  let pm = 0; // the rain's fall so far: speeds up with a gust, never goes back
   const bindTex = (prog: Program, name: string, unit: number, t: WebGLTexture) => {
     gl!.activeTexture(gl!.TEXTURE0 + unit);
     gl!.bindTexture(gl!.TEXTURE_2D, t);
@@ -624,6 +629,17 @@ export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
     gl!.uniform3fv(glass.u('uFogTint'), mood.mood.fogTint);
     gl!.uniform1f(glass.u('uMotion'), reduceMotion ? 0.2 : 1);
     gl!.uniform1f(glass.u('uReveal'), reveal * reveal * (3 - 2 * reveal));
+    const realNow = performance.now();
+    if (realNow - clockReadAt > 500) {
+      clockReadAt = realNow;
+      const mins = Math.floor(sky.clock() * 60 + 1e-6) % 1440;
+      let h = Math.floor(mins / 60);
+      pm = twelve && h >= 12 ? 1 : 0;
+      if (twelve) h = h % 12 || 12;
+      digits = [h >= 10 ? Math.floor(h / 10) : twelve ? -1 : 0, h % 10, Math.floor((mins % 60) / 10), mins % 10];
+    }
+    gl!.uniform4fv(glass.u('uDigits'), digits);
+    gl!.uniform2f(glass.u('uClockOn'), realNow % 1000 < 500 ? 1 : 0, pm);
     gl!.uniform4fv(glass.u('uRun'), runs.flatMap((r) => [r.x, r.start, r.speed, r.on ? 1 : 0]));
     bindTex(glass, 'uScene', 0, front?.scene ?? blank);
     bindTex(glass, 'uFog', 1, fogTex);

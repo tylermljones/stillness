@@ -328,3 +328,7 @@ Tyler, at midnight: why isn't the sky dark? The deepest night mood was a lit, ov
 ## 2026-12-05: Rain no longer falls upwards
 
 Tyler noticed the rain sometimes running upwards. Cause: the rain's position was "time since the page opened × speed", and the speed rose with a gust and eased back after. After a few minutes that time is large, so even a small drop in speed pulled the result backwards fast: the rain shot upwards for a moment whenever a gust died down. Now the page keeps a running total of how far the rain has fallen and only ever adds to it (a gust just adds faster). Also made each streak brightest at its bottom end, the leading edge, so it reads as falling rather than rising.
+
+## 2026-12-05: A clock on the sill
+
+Tyler asked for a small old-school digital clock on the window sill, so people can connect the sky to the real time. It's drawn in the glass shader like the frame: a little black LED alarm clock, right of centre, red seven-segment digits (unlit segments faintly visible, as on old clocks), a blinking colon, a dot for afternoon on 12-hour devices, a soft shadow and a faint red glow on the sill. It reads the same clock as the sky, so it shows the device's local time, or the test time with `?time=`. 12 or 24 hour follows the device's own setting.

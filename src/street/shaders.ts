@@ -992,6 +992,8 @@ uniform vec2 uRes;
 uniform float uTime, uThick, uGrain, uMotion, uReveal, uHalo, uRoom;
 uniform vec3 uFogTint;
 uniform vec4 uRun[4]; // drops set running by the music: x (0..1 across), start time, speed, on
+uniform vec4 uDigits;  // the clock on the sill: four digits (-1 blank)
+uniform vec2 uClockOn; // colon lit, afternoon dot lit (12-hour clocks)
 out vec4 o;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1063,6 +1065,76 @@ vec4 water(vec2 p) {
     if (p.y > y && p.y < top) trail = max(trail, (1.0 - smoothstep(0.003, 0.006, abs(p.x - x))) * (1.0 - smoothstep(0.0, 0.7, p.y - y)));
   }
   return vec4(nudge, drop, trail);
+}
+
+// An old LED clock's seven segments. p: digit space, 1 unit = digit height, centred.
+// Returns (distance to the nearest lit segment, distance to any segment).
+vec2 digit(vec2 p, int d) {
+  p.x -= p.y * 0.12; // the classic forward lean
+  int bits = d == 0 ? 0x3F : d == 1 ? 0x06 : d == 2 ? 0x5B : d == 3 ? 0x4F : d == 4 ? 0x66 : d == 5 ? 0x6D
+           : d == 6 ? 0x7D : d == 7 ? 0x07 : d == 8 ? 0x7F : d == 9 ? 0x6F : 0;
+  float lit = 1e9, anyD = 1e9;
+  for (int i = 0; i < 7; i++) {
+    // a top, b top right, c bottom right, d bottom, e bottom left, f top left, g middle
+    vec2 c = i == 0 ? vec2(0.0, 0.5) : i == 1 ? vec2(0.27, 0.25) : i == 2 ? vec2(0.27, -0.25) : i == 3 ? vec2(0.0, -0.5)
+           : i == 4 ? vec2(-0.27, -0.25) : i == 5 ? vec2(-0.27, 0.25) : vec2(0.0);
+    vec2 h = (i == 0 || i == 3 || i == 6) ? vec2(0.19, 0.035) : vec2(0.035, 0.19);
+    float dd = sdBox2(p - c, h) - 0.012;
+    anyD = min(anyD, dd);
+    if (((bits >> i) & 1) == 1) lit = min(lit, dd);
+  }
+  return vec2(lit, anyD);
+}
+
+// A small black LED clock sitting on the sill, cel-shaded like everything else.
+// base: where its bottom sits; U: digit height in pixels. Returns colour with alpha.
+vec4 sillClock(vec2 P, vec2 base, float U) {
+  vec2 hb = vec2(2.6, 0.95) * U;
+  vec2 ctr = base + vec2(0.0, hb.y);
+  float topH = 0.32 * U; // its top, seen from just above
+  float dBody = sdBox2(P - ctr, hb) - 0.12 * U;
+  float dTop = sdBox2(P - (ctr + vec2(0.0, hb.y + topH * 0.5)), vec2(hb.x - 0.1 * U, topH * 0.5));
+  float dAll = min(dBody, dTop);
+  vec3 ink = vec3(0.02, 0.018, 0.03);
+  vec3 red = vec3(1.0, 0.16, 0.08);
+  if (dAll > 1.5) {
+    // Outside: a soft shadow where it sits, and a faint red glow on the sill in front.
+    float glow = exp(-max(dBody, 0.0) / (0.9 * U)) * step(P.y, base.y + 0.3 * U);
+    float sh = (1.0 - smoothstep(0.0, 0.3 * U, abs(P.y - base.y))) * (1.0 - smoothstep(hb.x, hb.x + 0.5 * U, abs(P.x - ctr.x))) * 0.5;
+    return vec4(red * 0.05 * glow * (1.0 - sh), sh);
+  }
+  float room = min(uRoom, 1.0);
+  vec3 col = dTop < dBody ? vec3(0.09, 0.08, 0.085) * room : vec3(0.035, 0.032, 0.036) * room;
+  // The display window, sunk into the front.
+  vec2 scr = vec2(2.2, 0.68) * U;
+  float dScr = sdBox2(P - ctr, scr) - 0.05 * U;
+  if (dScr < 0.0) {
+    col = vec3(0.025, 0.006, 0.006);
+    // Four digits and a colon. Unlit segments show faintly, as they do on old clocks.
+    float lit = 1e9, anyD = 1e9;
+    for (int i = 0; i < 4; i++) {
+      float x = (float(i) - 1.5) * 0.92 + (i < 2 ? -0.18 : 0.18);
+      vec2 dd = digit((P - ctr) / U - vec2(x, 0.0), int(uDigits[i]));
+      lit = min(lit, dd.x);
+      anyD = min(anyD, dd.y);
+    }
+    vec2 q = (P - ctr) / U;
+    float colon = min(length(q - vec2(0.02, 0.2)), length(q - vec2(-0.02, -0.2))) - 0.055;
+    if (uClockOn.x > 0.5) lit = min(lit, colon);
+    anyD = min(anyD, colon);
+    float pm = length(q - vec2(-1.95, 0.42)) - 0.05;
+    if (uClockOn.y > 0.5) lit = min(lit, pm);
+    float px = 1.0 / U;
+    col = mix(col, vec3(0.1, 0.022, 0.02), 1.0 - smoothstep(-px, px, anyD));
+    col += red * 0.18 * exp(-max(lit, 0.0) * 9.0); // the glow around lit segments
+    col = mix(col, red * 1.3, 1.0 - smoothstep(-px, px, lit));
+    col = mix(col, ink, 1.0 - smoothstep(0.0, 1.5, -dScr));
+  }
+  // A thin highlight where the front meets the top, then ink outlines.
+  col += vec3(0.05, 0.04, 0.04) * room * (1.0 - smoothstep(0.0, 1.5, abs(P.y - (ctr.y + hb.y)))) * step(dBody, 0.0);
+  col = mix(col, ink, 1.0 - smoothstep(0.0, 1.5, abs(dAll)));
+  col = mix(col, ink, (1.0 - smoothstep(0.0, 1.2, abs(dBody))) * step(dTop, 0.5));
+  return vec4(col, 1.0 - smoothstep(0.0, 1.5, dAll));
 }
 
 vec3 blurAt(vec2 uv, float lod) {
@@ -1163,6 +1235,14 @@ void main() {
       float e = dOpen - trim;
       col = mix(col, vec3(0.015, 0.012, 0.02), 1.0 - smoothstep(0.0, 1.6 * px, e));
     }
+  }
+
+  // The clock on the sill, to the right.
+  {
+    float U = max(0.024 * md, 10.0);
+    vec2 base = vec2(lo.x + (hi.x - lo.x) * 0.8, lo.y - 0.022 * md + 0.12 * U); // on the sill's top, back from its front edge
+    vec4 c = sillClock(P, base, U);
+    col = mix(col + c.rgb * (1.0 - c.a), c.rgb, c.a);
   }
 
   // Grain and a soft vignette.

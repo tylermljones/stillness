@@ -176,5 +176,7 @@ export function createSky() {
   state.altPerSecond = (Math.abs(ahead.sunAlt - state.sunAlt) / 60) * speed;
   state.rising = ahead.sunAlt > state.sunAlt;
 
-  return { update, get state() { return state; }, speed };
+  /** The local clock right now (hours 0..24), read fresh: for the clock on the sill. */
+  const clock = () => clockOf(now());
+  return { update, get state() { return state; }, speed, clock };
 }
