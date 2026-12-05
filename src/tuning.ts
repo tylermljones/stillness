@@ -183,4 +183,38 @@ export const TUNING = {
 
   // --- Overall ---
   masterLevel: 0.9,
+
+  // --- The fogged window (visual sketch, open /?window) ---
+  window: {
+    /** Fog grid cell size in screen pixels: bigger is cheaper and softer. */
+    fogCell: 8,
+    /** Once wiped: seconds before the fog starts to return... */
+    fogDelay: 6,
+    /** ...then seconds for a fully wiped patch to fog over again. */
+    fogTime: 75,
+    /** How fast fog creeps in from the edges of a wiped patch (per second). */
+    fogCreep: 0.3,
+    /** How thick the fog looks, 0 to 1. */
+    fogAlpha: 0.62,
+    /** Fog colour (r, g, b): a cold blue-grey. */
+    fogColour: [34, 40, 50],
+    /** Wiping brush radius as a share of the screen's shorter side (and pixel limits). */
+    brush: 0.07,
+    brushMin: 26,
+    brushMax: 72,
+    /** Drips started per 100 px wiped, and the most at once. */
+    dripRate: 0.35,
+    maxDrips: 20,
+    /** Number of lights on small and large screens. */
+    lightsSmall: 60,
+    lightsLarge: 120,
+    /** Share of lights that slowly travel sideways (distant cars). */
+    movingLights: 0.1,
+    /** Where the wet road starts, as a share of screen height. */
+    horizon: 0.64,
+    /** Reflection strength when perfectly still. */
+    reflection: 0.55,
+    /** Film grain strength, 0 to 1. */
+    grain: 0.05,
+  },
 } as const;

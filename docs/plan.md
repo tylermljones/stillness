@@ -103,6 +103,7 @@ Goal: make it beautiful, and make the settled state last for hours.
 Goal: the first moment and everything around the sound.
 
 - A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
+- **Visual concept (5 Dec, sketch at `/?window`):** "the fogged window". Late-night city lights behind fogged glass, Burial as the touchstone. Moving wipes the glass clear (lights sharp, drips run); stillness lets the fog return at the music's settle pace, and a wet-road reflection forms. Later ideas: every light is a note (its trail is its stretched sound), a long-exposure "photograph" of each visit to keep, raindrops that refract like real glass, local weather. Tyler to judge the sketch before it replaces the star field.
 - Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting. Tyler likes the star field (`src/field.ts`): keep it as the base. Moving stars draw smooth fading tails and the canvas is cleared every frame, so nothing is left behind.
 - A quiet "jnsy.studio" link back to the main site, top-left (debug readout moved to top-right).
 - Volume and mute, and a gentle fade in and out.

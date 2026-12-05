@@ -231,3 +231,21 @@
 ## 2026-12-05: A favicon of its own
 
 The site still had the default favicon from Vite (the build tool). The new one matches jnsy.studio's icon: the same near-black square, bone-coloured line and amber dot, all flat. Here the amber dot is a star with a short fading tail, like the stars in the field, and two tiny bone-coloured stars sit beside it. Both pages (the field and the test panel) already point at `public/favicon.svg`, so no other changes were needed.
+
+## 2026-12-05: Sketch of "the fogged window"
+
+**The idea (from a brainstorm with Tyler).** Stillness, seen through a fogged window late at night, with Burial's music as the personal touchstone. Amber city lights blur behind condensation. Moving wipes the glass: the lights snap into focus where you've wiped and a few drips run down. Being still lets the fog breathe back over about a minute, the same pace the music settles, so the glass becomes a clock you can see. Below the lights, a wet road mirrors them, but only once you're still.
+
+**What was built.** A throwaway sketch at `/?window`. The normal address still shows the star field, and the sound is unchanged. Every tunable number is in the `window` section of `src/tuning.ts`.
+
+**How it works without real blur (too costly on phones).**
+- Each light is pre-drawn twice: a sharp point and a soft out-of-focus disc. Each frame, the two are mixed by how clear the glass is in front of that light.
+- The fog is a tiny grid (one cell per 8 pixels) of "clearness" numbers. Wiping paints clearness in, and it fades back after 6 seconds, creeping in from the edges. The grid is stretched to fill the screen, and that stretching makes its edges soft for free.
+- The discs are drawn on top of the fog, so fogged glass glows with the light instead of dimming it.
+- Reflections are tall soft streaks that split and sway while you're stirring.
+
+**Tested in a browser.** Build passes, no console errors. Screenshots fogged, mid-wipe (drips working) and after waiting (fog back). A phone-sized screen holds about 60 frames a second, but that's a desktop pretending to be a phone: it needs a real iPhone check with the sound on.
+
+**New concepts.**
+- **Sprite:** a small image drawn once and then stamped many times, which is much cheaper than drawing the shape fresh each frame.
+- **Bokeh:** the soft round blobs an out-of-focus camera makes of points of light.
