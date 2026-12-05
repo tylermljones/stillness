@@ -3,8 +3,8 @@
 //
 // Energy (how stirred up it is) sets the stretch, the plain/stretched blend,
 // wind gusts and how busy the arpeggio is. Position in the field sets the rest,
-// each setting along its own slanted, slightly random direction, so no single
-// movement obviously maps to one change. Everything also wanders a little.
+// each setting from its own hidden, bumpy terrain that slowly shifts, so no
+// single movement obviously maps to one change. Everything also wanders a little.
 
 import type { StirState } from './energy.ts';
 import { TUNING as T } from './tuning.ts';
@@ -16,15 +16,50 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 type AxisName = keyof typeof T.axes;
 
-// This visit's directions: the base angles, each nudged at random.
-const angles = Object.fromEntries(
-  Object.entries(T.axes).map(([k, deg]) => [k, ((deg + (Math.random() * 2 - 1) * T.axisJitter) * Math.PI) / 180]),
-) as Record<AxisName, number>;
+const TAU = Math.PI * 2;
+const rand = (lo: number, hi: number) => lo + Math.random() * (hi - lo);
+const degToRad = (deg: number) => (deg * Math.PI) / 180;
 
-/** How far along an axis the stir position is, 0 to 1. Screen y runs down, hence the minus. */
-function along(s: StirState, axis: AxisName) {
-  const a = angles[axis];
-  return clamp01(0.5 + (s.x - 0.5) * Math.cos(a) - (s.y - 0.5) * Math.sin(a));
+/** One ripple across the field: a direction, how many ripples per field width, where it starts, how fast it creeps. */
+interface Wave {
+  angle: number;
+  cycles: number;
+  phase: number;
+  creep: number;
+}
+
+// This visit's terrain for each setting: a faint slanted tendency (its base
+// angle, nudged at random) plus a few ripples in random directions.
+const terrains = Object.fromEntries(
+  Object.entries(T.axes).map(([k, deg]) => [
+    k,
+    {
+      tendency: degToRad(deg + rand(-1, 1) * T.axisJitter),
+      waves: Array.from(
+        { length: T.landscapeWaves },
+        (): Wave => ({
+          angle: rand(0, TAU),
+          cycles: rand(T.landscapeDetailMin, T.landscapeDetailMax),
+          phase: rand(0, TAU),
+          creep: (Math.random() < 0.5 ? -1 : 1) * rand(0.7, 1.3),
+        }),
+      ),
+    },
+  ]),
+) as Record<AxisName, { tendency: number; waves: Wave[] }>;
+
+/** How far along a direction a position is, centred on the middle. Screen y runs down, hence the minus. */
+const towards = (s: StirState, angle: number) => (s.x - 0.5) * Math.cos(angle) - (s.y - 0.5) * Math.sin(angle);
+
+/** This setting's terrain height under the stir position, 0 to 1. */
+function landscape(s: StirState, axis: AxisName, t: number) {
+  const { tendency, waves } = terrains[axis];
+  let h = 0.5 + T.landscapeTendency * towards(s, tendency);
+  for (const w of waves) {
+    const shift = (w.creep * t) / T.landscapeShiftSeconds;
+    h += T.landscapeDepth * Math.sin(TAU * (w.cycles * towards(s, w.angle) + shift) + w.phase);
+  }
+  return clamp01(h);
 }
 
 // Slow wander: two slow waves with random starting points and periods that
@@ -60,7 +95,8 @@ export const live = {
 export function updateMapping(s: StirState) {
   // Energy straight through, so the settle's S-curve carries through evenly.
   const e = s.energy;
-  for (const k of Object.keys(live.axes) as AxisName[]) live.axes[k] = along(s, k);
+  const t = performance.now() / 1000;
+  for (const k of Object.keys(live.axes) as AxisName[]) live.axes[k] = landscape(s, k, t);
   const ax = live.axes;
 
   live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + drift('stretch'));
@@ -80,5 +116,6 @@ export function updateMapping(s: StirState) {
   const windDrift = 1 + drift('wind');
   live.windGain = (lerp(T.windQuiet, T.windLoud, ax.windLevel) + T.windGust * Math.pow(s.gust, 1.5)) * windDrift;
   live.windFreq = logLerp(T.windLow, T.windHigh, ax.windTone) * (1 + T.windGustTone * s.gust) * (1 + drift('windTone'));
-  live.windPan = (s.x - 0.5) * T.windPanFollow + drift('windPan');
+  live.windPan =
+    (s.x - 0.5) * T.windPanFollow + (ax.windPan - 0.5) * T.windPanLandscape + drift('windPan');
 }

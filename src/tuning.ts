@@ -47,18 +47,29 @@ export const TUNING = {
   hitLow: 72,
   hitHigh: 87,
 
-  // --- Hidden axes ---
-  // Each setting reads the field along its own direction, in degrees:
+  // --- Hidden landscape ---
+  // Each setting reads its own bumpy, slowly shifting terrain over the field.
+  // Underneath is a faint tendency in one direction, in degrees:
   // 0 = towards the right, 90 = towards the top, 180 = left, 270 = bottom.
-  // Every visit nudges each one by up to `axisJitter` either way.
+  // Every visit nudges each direction by up to `axisJitter` either way.
   axes: {
-    windLevel: 80, // top is windier
-    chordFilter: 10, // right is brighter
-    windTone: 135, // up and left is airier
-    arpDensity: 45, // up and right is fuller
-    droneLevel: 250, // low is fuller
+    windLevel: 80, // top is a bit windier
+    chordFilter: 10, // right is a bit brighter
+    windTone: 135, // up and left is a bit airier
+    arpDensity: 45, // up and right is a bit fuller
+    droneLevel: 250, // low is a bit fuller
+    windPan: 0, // wind leans a bit towards you
   },
   axisJitter: 20,
+  /** How strongly the faint tendency shows through the bumps. */
+  landscapeTendency: 0.5,
+  /** Bumps on top of it: how many waves, how tall, and how many ripples across the field. */
+  landscapeWaves: 2,
+  landscapeDepth: 0.25,
+  landscapeDetailMin: 0.5,
+  landscapeDetailMax: 1.5,
+  /** Roughly how many seconds the terrain takes to shift by one ripple, so learned spots change. */
+  landscapeShiftSeconds: 180,
 
   // --- Stretch ---
   /** Stretch when fully stirred and when fully settled. */
@@ -114,8 +125,9 @@ export const TUNING = {
   windGust: 0.25,
   /** How much a full gust raises the wind's pitch (0.8 = 80% higher). */
   windGustTone: 0.8,
-  /** How far the wind follows you left and right (-1 to 1 is full pan). */
-  windPanFollow: 0.8,
+  /** How far the wind follows you left and right (-1 to 1 is full pan); the rest comes from its landscape. */
+  windPanFollow: 0.3,
+  windPanLandscape: 0.8,
 
   // --- Drone ---
   droneQuiet: 0.2,
