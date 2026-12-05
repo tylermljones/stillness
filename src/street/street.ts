@@ -3,7 +3,12 @@
 // Moving wipes the glass clear; stillness lets the fog creep back at about
 // the pace the music settles. Stirring brings heavier, slanting rain.
 //
-// Returns null if the device can't do it, so the caller can fall back.
+// Loading is spread out so the page never freezes: the window frame shows at
+// once with dark fogged glass; the heavy shaders compile in the background;
+// the street is built in strips sized to fit each frame; then it fades in.
+//
+// Returns null if the device clearly can't do it. If the shaders later fail
+// to compile, onFail is called so the caller can switch to something else.
 
 import type { StirState } from '../energy.ts';
 import { TUNING } from '../tuning.ts';
@@ -11,50 +16,75 @@ import { BUILD, GLASS, SCENE, VERT } from './shaders.ts';
 
 const T = TUNING.street;
 
-export function createStreet(canvas: HTMLCanvasElement) {
+export interface StreetStats {
+  /** Seconds from page start until the street was built, or null while building. */
+  readySeconds: number | null;
+  /** Frames per second, smoothed. */
+  fps: number;
+  /** Rows of the street built per frame at the moment. */
+  stripRows: number;
+}
+
+interface Target {
+  w: number;
+  h: number;
+  g: WebGLTexture[];
+  gFbo: WebGLFramebuffer;
+  scene: WebGLTexture;
+  sceneFbo: WebGLFramebuffer;
+}
+
+export function createStreet(canvas: HTMLCanvasElement, onFail: () => void) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false });
   if (!gl) return null;
   // The build pass stores positions and normals, so it needs float buffers.
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
+  // Lets the browser compile shaders without freezing the page, where supported.
+  const parallel = gl.getExtension('KHR_parallel_shader_compile');
 
   // /?street&clear: no fog, for judging the street itself.
   const look = new URLSearchParams(location.search);
   const noFog = look.has('clear');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stats: StreetStats = { readySeconds: null, fps: 60, stripRows: T.stripRowsStart };
 
   // --- Programs ---
-  function program(frag: string) {
+  // Started without waiting; checked once the browser says they're done.
+  function startProgram(frag: string) {
     const make = (type: number, src: string) => {
-      const s = gl!.createShader(type)!;
-      gl!.shaderSource(s, src);
-      gl!.compileShader(s);
-      if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS)) throw new Error(gl!.getShaderInfoLog(s) ?? 'shader');
-      return s;
+      const sh = gl!.createShader(type)!;
+      gl!.shaderSource(sh, src);
+      gl!.compileShader(sh);
+      return sh;
     };
+    const vs = make(gl!.VERTEX_SHADER, VERT);
+    const fs = make(gl!.FRAGMENT_SHADER, frag);
     const p = gl!.createProgram()!;
-    gl!.attachShader(p, make(gl!.VERTEX_SHADER, VERT));
-    gl!.attachShader(p, make(gl!.FRAGMENT_SHADER, frag));
+    gl!.attachShader(p, vs);
+    gl!.attachShader(p, fs);
     gl!.linkProgram(p);
-    if (!gl!.getProgramParameter(p, gl!.LINK_STATUS)) throw new Error(gl!.getProgramInfoLog(p) ?? 'link');
     const u = new Map<string, WebGLUniformLocation | null>();
     return {
       p,
+      ready: () => !parallel || gl!.getProgramParameter(p, parallel.COMPLETION_STATUS_KHR),
+      ok: () => {
+        if (gl!.getProgramParameter(p, gl!.LINK_STATUS)) return true;
+        console.error('street shader:', gl!.getShaderInfoLog(fs) || gl!.getProgramInfoLog(p));
+        return false;
+      },
       u: (name: string) => {
         if (!u.has(name)) u.set(name, gl!.getUniformLocation(p, name));
         return u.get(name)!;
       },
     };
   }
-  type Program = ReturnType<typeof program>;
-  let build: Program, scene: Program, glass: Program;
-  try {
-    build = program(BUILD);
-    scene = program(SCENE);
-    glass = program(GLASS);
-  } catch (err) {
-    console.error('street shader:', err);
-    return null;
-  }
+  type Program = ReturnType<typeof startProgram>;
+  // The glass is small and quick: it shows the window straight away.
+  const glass = startProgram(GLASS);
+  if (!glass.ok()) return null;
+  let build: Program | null = null;
+  let scene: Program | null = null;
+  let phase: 'start' | 'compiling' | 'building' | 'ready' | 'failed' = 'start';
   gl.bindVertexArray(gl.createVertexArray());
 
   // --- Buffers ---
@@ -69,13 +99,44 @@ export function createStreet(canvas: HTMLCanvasElement) {
     return t;
   };
 
-  let sw = 0; // scene size
-  let sh = 0;
-  let gTex: WebGLTexture[] = [];
-  let gFbo: WebGLFramebuffer | null = null;
-  let sceneTex: WebGLTexture | null = null;
-  let sceneFbo: WebGLFramebuffer | null = null;
-  let built = 0; // strips of the street built so far
+  function makeTarget(w: number, h: number): Target {
+    const g = [0, 1, 2, 3].map((i) =>
+      // Positions need full float precision far away; the rest are fine at half.
+      i === 2 ? tex(w, h, gl!.RGBA32F, gl!.RGBA, gl!.FLOAT) : tex(w, h, gl!.RGBA16F, gl!.RGBA, gl!.HALF_FLOAT),
+    );
+    const gFbo = gl!.createFramebuffer()!;
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, gFbo);
+    g.forEach((t, i) => gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0 + i, gl!.TEXTURE_2D, t, 0));
+    gl!.drawBuffers([0, 1, 2, 3].map((i) => gl!.COLOR_ATTACHMENT0 + i));
+    if (gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) !== gl!.FRAMEBUFFER_COMPLETE) {
+      // Some phones can't render to 32-bit float: half for positions too.
+      gl!.deleteTexture(g[2]);
+      g[2] = tex(w, h, gl!.RGBA16F, gl!.RGBA, gl!.HALF_FLOAT);
+      gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT2, gl!.TEXTURE_2D, g[2], 0);
+    }
+    gl!.clearColor(0, 0, 0, 0);
+    gl!.clear(gl!.COLOR_BUFFER_BIT);
+    const scene = tex(w, h, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, true);
+    const sceneFbo = gl!.createFramebuffer()!;
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, sceneFbo);
+    gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, scene, 0);
+    return { w, h, g, gFbo, scene, sceneFbo };
+  }
+  function dropTarget(t: Target) {
+    t.g.forEach((x) => gl!.deleteTexture(x));
+    gl!.deleteTexture(t.scene);
+    gl!.deleteFramebuffer(t.gFbo);
+    gl!.deleteFramebuffer(t.sceneFbo);
+  }
+
+  // The street on screen (front), and the one being built (back). On a resize
+  // the old picture stays up, stretched, until the new one is finished.
+  let front: Target | null = null;
+  let back: Target | null = null;
+  let buildY = 0; // rows of the back target built so far, from the top
+  let wantW = 0;
+  let wantH = 0;
+  const blank = tex(1, 1, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE);
   const fogTex = gl.createTexture()!;
 
   // Fog grid: 0 fogged .. 1 just wiped.
@@ -94,37 +155,12 @@ export function createStreet(canvas: HTMLCanvasElement) {
     const gs = Math.min(dpr, T.glassScale);
     canvas.width = Math.round(cw * gs);
     canvas.height = Math.round(ch * gs);
-    let s = Math.min(dpr, T.sceneScale);
-    s = Math.min(s, Math.sqrt(T.sceneMaxPixels / Math.max(1, cw * ch)));
-    const nw = Math.max(1, Math.round(cw * s));
-    const nh = Math.max(1, Math.round(ch * s));
-    if (nw !== sw || nh !== sh) {
-      sw = nw;
-      sh = nh;
-      gTex.forEach((t) => gl!.deleteTexture(t));
-      if (sceneTex) gl!.deleteTexture(sceneTex);
-      gTex = [0, 1, 2, 3].map(() => tex(sw, sh, gl!.RGBA16F, gl!.RGBA, gl!.HALF_FLOAT));
-      // Positions need more than half-float precision far away: full float.
-      gl!.deleteTexture(gTex[2]);
-      gTex[2] = tex(sw, sh, gl!.RGBA32F, gl!.RGBA, gl!.FLOAT);
-      gFbo ??= gl!.createFramebuffer();
-      gl!.bindFramebuffer(gl!.FRAMEBUFFER, gFbo);
-      gTex.forEach((t, i) => gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0 + i, gl!.TEXTURE_2D, t, 0));
-      gl!.drawBuffers([0, 1, 2, 3].map((i) => gl!.COLOR_ATTACHMENT0 + i));
-      if (gl!.checkFramebufferStatus(gl!.FRAMEBUFFER) !== gl!.FRAMEBUFFER_COMPLETE) {
-        // Some phones can't render to 32-bit float: fall back to half for positions too.
-        gl!.deleteTexture(gTex[2]);
-        gTex[2] = tex(sw, sh, gl!.RGBA16F, gl!.RGBA, gl!.HALF_FLOAT);
-        gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT2, gl!.TEXTURE_2D, gTex[2], 0);
-      }
-      gl!.clearColor(0, 0, 0, 0);
-      gl!.clear(gl!.COLOR_BUFFER_BIT);
-      sceneTex = tex(sw, sh, gl!.RGBA8, gl!.RGBA, gl!.UNSIGNED_BYTE, true);
-      sceneFbo ??= gl!.createFramebuffer();
-      gl!.bindFramebuffer(gl!.FRAMEBUFFER, sceneFbo);
-      gl!.framebufferTexture2D(gl!.FRAMEBUFFER, gl!.COLOR_ATTACHMENT0, gl!.TEXTURE_2D, sceneTex, 0);
-      built = 0;
-    }
+    let sc = Math.min(dpr, T.sceneScale);
+    sc = Math.min(sc, Math.sqrt(T.sceneMaxPixels / Math.max(1, cw * ch)));
+    wantW = Math.max(1, Math.round(cw * sc));
+    wantH = Math.max(1, Math.round(ch * sc));
+    const have = back ?? front;
+    if (phase !== 'start' && phase !== 'compiling' && (!have || have.w !== wantW || have.h !== wantH)) startBuild();
     // Fog grid, keeping roughly what was wiped.
     const ngw = Math.max(1, Math.ceil(cw / T.fogCell));
     const ngh = Math.max(1, Math.ceil(ch / T.fogCell));
@@ -148,6 +184,14 @@ export function createStreet(canvas: HTMLCanvasElement) {
       gl!.texParameteri(gl!.TEXTURE_2D, gl!.TEXTURE_WRAP_T, gl!.CLAMP_TO_EDGE);
     }
   }
+
+  function startBuild() {
+    if (back) dropTarget(back);
+    back = makeTarget(wantW, wantH);
+    buildY = 0;
+    if (phase === 'ready') phase = 'building';
+  }
+
   resize();
   let resizeTimer = 0;
   window.addEventListener('resize', () => {
@@ -280,6 +324,58 @@ export function createStreet(canvas: HTMLCanvasElement) {
   }
   const castStill = look.has('cast');
 
+  // --- Loading ---
+  const born = performance.now();
+  let holdUntil = 0;
+  let reveal = 0; // 0 dark fogged glass .. 1 the street showing
+
+  /** Pause building for a moment (while the audio starts up). */
+  function hold(seconds: number) {
+    holdUntil = performance.now() + seconds * 1000;
+  }
+
+  function load(dt: number) {
+    if (phase === 'start') {
+      // Leave the first frame alone so the page and intro paint, then start compiling.
+      build = startProgram(BUILD);
+      scene = startProgram(SCENE);
+      phase = 'compiling';
+      return;
+    }
+    if (phase === 'compiling') {
+      if (!build!.ready() || !scene!.ready()) return;
+      if (!build!.ok() || !scene!.ok()) {
+        phase = 'failed';
+        onFail();
+        return;
+      }
+      phase = 'building';
+      startBuild();
+      return;
+    }
+    if (phase !== 'building' || !back || performance.now() < holdUntil) return;
+    // Size each strip to the frame rate: smaller if frames are slow, bigger if quick.
+    if (dt > 1 / 40) stats.stripRows = Math.max(T.stripRowsMin, Math.floor(stats.stripRows * 0.6));
+    else if (dt < 1 / 50) stats.stripRows = Math.min(back.h, Math.ceil(stats.stripRows * 1.4));
+    const rows = Math.min(stats.stripRows, back.h - buildY);
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, back.gFbo);
+    gl!.viewport(0, 0, back.w, back.h);
+    gl!.enable(gl!.SCISSOR_TEST);
+    gl!.scissor(0, back.h - buildY - rows, back.w, rows); // top down
+    gl!.useProgram(build!.p);
+    gl!.uniform2f(build!.u('uRes'), back.w, back.h);
+    gl!.drawArrays(gl!.TRIANGLES, 0, 3);
+    gl!.disable(gl!.SCISSOR_TEST);
+    buildY += rows;
+    if (buildY >= back.h) {
+      if (front) dropTarget(front);
+      front = back;
+      back = null;
+      phase = 'ready';
+      stats.readySeconds ??= (performance.now() - born) / 1000;
+    }
+  }
+
   // --- Drawing ---
   let time = 0;
   let rain = T.rainSettled;
@@ -299,26 +395,18 @@ export function createStreet(canvas: HTMLCanvasElement) {
     rain += (target - rain) * Math.min(1, dt / 3);
     slant += (s.gust * T.rainSlant * Math.sign(s.vx || 1) - slant) * Math.min(1, dt / 1.5);
 
-    // 1. Build the street, a strip a frame, until it's done.
-    if (built < T.buildStrips) {
-      const rows = Math.ceil(sh / T.buildStrips);
-      gl!.bindFramebuffer(gl!.FRAMEBUFFER, gFbo);
-      gl!.viewport(0, 0, sw, sh);
-      gl!.enable(gl!.SCISSOR_TEST);
-      // Top strip first: the sky and roofs come in, then the street below.
-      gl!.scissor(0, sh - (built + 1) * rows, sw, rows);
-      gl!.useProgram(build.p);
-      gl!.uniform2f(build.u('uRes'), sw, sh);
-      gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-      gl!.disable(gl!.SCISSOR_TEST);
-      built++;
-    }
+    if (dt > 0) stats.fps += (1 / dt - stats.fps) * 0.05;
+
+    // 1. Build the street, a strip at a time, until it's done.
+    load(dt);
+    if (front) reveal = Math.min(1, reveal + dt / T.revealSeconds);
 
     // 2. What moves.
-    gl!.bindFramebuffer(gl!.FRAMEBUFFER, sceneFbo);
-    gl!.viewport(0, 0, sw, sh);
+    if (front && scene) {
+    gl!.bindFramebuffer(gl!.FRAMEBUFFER, front.sceneFbo);
+    gl!.viewport(0, 0, front.w, front.h);
     gl!.useProgram(scene.p);
-    gl!.uniform2f(scene.u('uRes'), sw, sh);
+    gl!.uniform2f(scene.u('uRes'), front.w, front.h);
     gl!.uniform1f(scene.u('uTime'), time);
     gl!.uniform1f(scene.u('uRain'), rain);
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
@@ -326,10 +414,11 @@ export function createStreet(canvas: HTMLCanvasElement) {
     gl!.uniform3fv(scene.u('uCarCol'), car.colour);
     gl!.uniform4f(scene.u('uWalker'), walker.x, walker.z, walker.dir, walker.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uWalkerCol'), walker.colour);
-    ['uColour', 'uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(scene, n, i, gTex[i]));
+    ['uColour', 'uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(scene!, n, i, front!.g[i]));
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
-    gl!.bindTexture(gl!.TEXTURE_2D, sceneTex);
+    gl!.bindTexture(gl!.TEXTURE_2D, front.scene);
     gl!.generateMipmap(gl!.TEXTURE_2D);
+    }
 
     // 3. The glass and the window frame.
     gl!.bindFramebuffer(gl!.FRAMEBUFFER, null);
@@ -340,10 +429,11 @@ export function createStreet(canvas: HTMLCanvasElement) {
     gl!.uniform1f(glass.u('uThick'), noFog ? 0 : T.fogThickness);
     gl!.uniform1f(glass.u('uGrain'), T.grain);
     gl!.uniform1f(glass.u('uMotion'), reduceMotion ? 0.2 : 1);
-    bindTex(glass, 'uScene', 0, sceneTex!);
+    gl!.uniform1f(glass.u('uReveal'), reveal * reveal * (3 - 2 * reveal));
+    bindTex(glass, 'uScene', 0, front?.scene ?? blank);
     bindTex(glass, 'uFog', 1, fogTex);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 
-  return { draw };
+  return { draw, hold, stats };
 }

@@ -838,7 +838,7 @@ export const GLASS = /* glsl */ `#version 300 es
 precision highp float;
 uniform sampler2D uScene, uFog;
 uniform vec2 uRes;
-uniform float uTime, uThick, uGrain, uMotion;
+uniform float uTime, uThick, uGrain, uMotion, uReveal;
 out vec4 o;
 
 float hash2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -953,6 +953,8 @@ void main() {
     col += vec3(0.05, 0.055, 0.07) * w.z * (1.0 - w.z) * 2.5;
     // The faintest reflection of the room on the glass.
     col += vec3(0.02, 0.012, 0.008) * (1.0 - uv.y);
+    // Until the street is built, just dark fogged glass; then it fades in.
+    col = mix(vec3(0.06, 0.068, 0.085) + w.z * 0.03, col, uReveal);
     // Ink line where glass meets frame.
     col = mix(col, vec3(0.02, 0.018, 0.03), 1.0 - smoothstep(0.0, 1.5 * px, -dGlass));
   } else {

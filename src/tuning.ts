@@ -191,8 +191,12 @@ export const TUNING = {
     sceneMaxPixels: 1_100_000,
     /** Glass and frame detail: most device pixels per screen pixel. */
     glassScale: 1.5,
-    /** The street is built once, a strip at a time: this many strips. */
-    buildStrips: 24,
+    /** The street is built once, a strip at a time. Rows per frame to start with, and the fewest;
+     *  it grows while frames stay quick and shrinks when they slow. */
+    stripRowsStart: 8,
+    stripRowsMin: 4,
+    /** Seconds the street takes to fade in through the glass once it's built. */
+    revealSeconds: 2.5,
     /** Fog grid cell size in screen pixels: bigger is cheaper and softer. */
     fogCell: 10,
     /** Once wiped: seconds before the fog starts to return, then seconds to fog over fully. */

@@ -264,3 +264,22 @@ The site still had the default favicon from Vite (the build tool). The new one m
 
 **New concept.**
 - **Signed distance function:** how every shape here is described: a little formula that says how far any point is from the shape's surface. Shapes combine by taking the nearest, and cut into each other by subtracting, which is how the wheel arches were made.
+
+## 2026-12-05: Street step 2, smoother on load
+
+**Before.** On opening the page, three heavy jobs ran at once: preparing the shaders (which can freeze a phone for a second or more), building the street in 24 fixed strips (each could stutter on a slow phone), and you could see it painting in from the top.
+
+**Now.**
+- The window frame appears straight away with dark, fogged glass. Only that small, quick shader is prepared up front.
+- The two big shaders are prepared in the background where the browser supports it (most do), so the page keeps responding.
+- The street is built in strips whose size follows the frame rate: if frames slow down the next strip is smaller, if they're quick it's bigger. A fast computer finishes in a blink; a slow phone just takes a little longer without stuttering.
+- Once built, the street fades in through the glass over about two and a half seconds.
+- Tapping enter pauses the building for two seconds so the sound starts cleanly.
+- Turning the phone keeps the old picture up (a bit stretched) until the new one is ready, instead of going blank.
+- If the shaders fail on some device, it quietly switches to the star field.
+
+**Dropped from the plan.** A quick rough version first. With the build hidden behind the fogged glass and a fade at the end, it would have added work without being seen.
+
+**New concepts.**
+- **Shader compiling:** turning the drawing code into instructions for the phone's graphics chip. It happens once, but it can be slow.
+- **Double buffering:** keeping two copies, showing one while preparing the other, then swapping. Used here when the screen turns.

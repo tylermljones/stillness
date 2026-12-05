@@ -13,19 +13,31 @@ import { createConductor } from './conductor.ts';
 import { createHits } from './hits.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const canvas = $<HTMLCanvasElement>('field');
+let canvas = $<HTMLCanvasElement>('field');
 const intro = $('intro');
 const enterBtn = $<HTMLButtonElement>('enter');
 const errorEl = $('error');
 const debugEl = $('debug');
 
-const stir = createStir(canvas);
+let stir = createStir(canvas);
 // /?street is the sketch of the rainy street through a window; plain / keeps the star field.
-const field = (new URLSearchParams(location.search).has('street') && createStreet(canvas)) || createField(canvas);
+type Visual = { draw: (s: typeof stir.state, dt: number) => void; hold?: (seconds: number) => void };
+let field: Visual = (new URLSearchParams(location.search).has('street') && createStreet(canvas, useStars)) || createField(canvas);
+
+// If the street's shaders fail on this device, swap in a fresh canvas with the star field.
+function useStars() {
+  const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
+  canvas.replaceWith(fresh);
+  canvas = fresh;
+  stir = createStir(canvas);
+  canvas.addEventListener('touchstart', threeFingers);
+  field = createField(canvas);
+}
 
 async function enter() {
   enterBtn.disabled = true;
   try {
+    field.hold?.(2); // let the audio start cleanly before building more of the street
     const engine = await startEngine();
     const { ctx, stretch } = engine;
     const harmony = createHarmony();
@@ -113,8 +125,9 @@ const toggleDebug = () => (debugEl.hidden = !debugEl.hidden);
 window.addEventListener('keydown', (e) => {
   if (e.key === 'd' || e.key === 'D') toggleDebug();
 });
-canvas.addEventListener('touchstart', (e) => {
+function threeFingers(e: TouchEvent) {
   if (e.touches.length === 3) toggleDebug();
-});
+}
+canvas.addEventListener('touchstart', threeFingers);
 
 enterBtn.addEventListener('click', enter);
