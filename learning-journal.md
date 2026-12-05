@@ -250,3 +250,17 @@ The site still had the default favicon from Vite (the build tool). The new one m
 - **Ray marching:** for each pixel, step along a line out of the eye until it touches something. The world is described as maths ("how far am I from the nearest wall?"), not as a 3D model file.
 - **Cel shading:** the cartoon look. Light snaps to a few flat tones, with drawn outlines.
 - **Deferred rendering:** work out what each pixel sees once and store it, then do the lighting and effects later from that stored picture.
+
+## 2026-12-05: Street step 1, polish
+
+**What Tyler asked for.** He loved the street. Agreed a five-step plan (in `docs/plan.md`); this is step 1, polish.
+
+**What changed.**
+- **Cleaner outlines.** Window edges were drawn as broken, dashed lines. The recesses are shallow, so from across the street the "depth jump" test barely noticed them. Now each pixel is compared with all four neighbours (not two), the depth test is more sensitive, and a line is also drawn wherever two materials meet, like glass and wall.
+- **Sharper cars.** Proper windows with roof and pillars painted body colour, wheel arches cut into the body, bumpers and hubcaps.
+- **Thinner, cooler fog.** Less brown and milky, so the street still reads as soft shapes through it.
+- **Street life.** Timber power poles with wires sagging between them (dark against the sky, a faint wet glint against walls), a bus shelter with a lit advert and a bench, and now and then a person walking past with a coloured umbrella, usually on the footpath right below the window.
+- Two checking views: `/?street&clear` (no fog) and `/?street&cast` (the car and walker parked in view).
+
+**New concept.**
+- **Signed distance function:** how every shape here is described: a little formula that says how far any point is from the shape's surface. Shapes combine by taking the nearest, and cut into each other by subtracting, which is how the wheel arches were made.

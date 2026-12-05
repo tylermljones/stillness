@@ -201,7 +201,7 @@ export const TUNING = {
     /** How fast fog creeps in from the edges of a wiped patch (per second). */
     fogCreep: 0.3,
     /** How thick full fog is, 0 to 1. Kept moderate so the street still reads through it. */
-    fogThickness: 0.8,
+    fogThickness: 0.7,
     /** Wiping brush radius as a share of the screen's shorter side, with pixel limits. */
     brush: 0.075,
     brushMin: 28,
@@ -214,6 +214,10 @@ export const TUNING = {
     carGapMin: 18,
     carGapMax: 45,
     carSpeed: 9,
+    /** Someone walks past every this many seconds (random in the range), at this speed (m/s). */
+    walkGapMin: 40,
+    walkGapMax: 100,
+    walkSpeed: 1.3,
     /** Film grain strength. */
     grain: 0.035,
   },

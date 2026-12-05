@@ -75,17 +75,58 @@ vec3 lampCol(float k, float side) {
 // --- A car, in its own space: 4.2 m long along x, front at +x ---
 vec2 carSdf(vec3 p) {
   float body = sdRBox(p - vec3(0.0, 0.62, 0.0), vec3(2.1, 0.32, 0.88), 0.2);
+  // Wheel arches cut into the body.
+  vec3 w = p;
+  w.x = abs(w.x) - 1.3;
+  w.y -= 0.34;
+  body = max(body, -(length(w.xy) - 0.44));
   vec3 c = p - vec3(-0.25, 1.17, 0.0);
   c.z *= 1.0 + max(c.y, 0.0) * 0.6; // narrower roof
   float cabin = sdRBox(c, vec3(1.15, 0.3, 0.76), 0.22);
+  // Cabin: glass in the middle, painted roof and pillars.
+  float cm = (c.y > 0.19 || abs(c.x) > 1.02 || abs(c.x + 0.05) < 0.07) ? 9.0 : 10.0;
   vec2 r = vec2(body, 9.0);
-  r = opU(r, vec2(cabin, 10.0));
-  vec3 w = p;
-  w.x = abs(w.x) - 1.3;
-  w.z = abs(w.z) - 0.8;
-  w.y -= 0.34;
+  r = opU(r, vec2(cabin, cm));
+  // Bumpers, front and back.
+  vec3 bq = p; bq.x = abs(bq.x) - 2.12; bq.y -= 0.45;
+  r = opU(r, vec2(sdRBox(bq, vec3(0.08, 0.09, 0.86), 0.04), 11.0));
+  w.z = abs(p.z) - 0.8;
   float wheel = max(length(w.xy) - 0.34, abs(w.z) - 0.13);
-  return opU(r, vec2(wheel, 11.0));
+  r = opU(r, vec2(wheel, 11.0));
+  // Hubcaps.
+  float hub = max(length(w.xy) - 0.16, abs(w.z) - 0.14);
+  return opU(r, vec2(hub, 6.0));
+}
+
+// Power poles on the far footpath, with wires sagging between them.
+const float POLE_GAP = 36.0;
+const float POLE_OFF = 23.0;
+const float POLE_Z = 16.85;
+
+float sdCapsule(vec3 p, vec3 a, vec3 b, float r) {
+  vec3 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+
+// Someone walking with an umbrella, facing +x, feet on the ground. phase swings the legs.
+vec2 walkerSdf(vec3 p, float phase) {
+  float sw = sin(phase) * 0.22;
+  float bob = abs(cos(phase)) * 0.03;
+  p.y -= bob;
+  float legs = min(sdCapsule(p, vec3(0.0, 0.9, 0.1), vec3(sw, 0.08, 0.1), 0.075),
+                   sdCapsule(p, vec3(0.0, 0.9, -0.1), vec3(-sw, 0.08, -0.1), 0.075));
+  vec2 r = vec2(legs, 23.0);
+  float coat = sdCapsule(p, vec3(0.0, 0.85, 0.0), vec3(0.0, 1.42, 0.0), 0.2);
+  r = opU(r, vec2(coat, 22.0));
+  r = opU(r, vec2(length(p - vec3(0.02, 1.68, 0.0)) - 0.11, 23.0));
+  float arm = sdCapsule(p, vec3(0.0, 1.38, 0.18), vec3(0.18, 1.3, 0.12), 0.05);
+  r = opU(r, vec2(arm, 22.0));
+  float shaft = sdCapsule(p, vec3(0.18, 1.28, 0.1), vec3(0.1, 2.25, 0.05), 0.012);
+  r = opU(r, vec2(shaft, 23.0));
+  vec3 u = p - vec3(0.1, 1.45, 0.05);
+  float canopy = max(abs(length(u) - 0.9) - 0.015, 0.6 - u.y);
+  return opU(r, vec2(canopy, 24.0));
 }
 
 // Lamps and lit shops light everything; shadows only in the build pass.
@@ -251,6 +292,27 @@ vec2 trees(vec3 p) {
   return opU(vec2(trunk, 11.5), vec2(crown * 0.8, 12.0));
 }
 
+vec2 powerPoles(vec3 p) {
+  float k = floor((p.x - POLE_OFF) / POLE_GAP + 0.5);
+  vec3 q = p - vec3(k * POLE_GAP + POLE_OFF, 0.0, POLE_Z);
+  float pole = sdCylY(q, 0.13, 0.0, 9.0);
+  float arm = sdBox(q - vec3(0.0, 8.6, 0.0), vec3(0.06, 0.07, 0.95));
+  return vec2(min(pole, arm), 19.0);
+}
+
+// One bus shelter: posts, roof, glass back, a bench and a lit advert.
+vec2 busStop(vec3 p) {
+  vec3 q = p - vec3(43.0, 0.0, 18.6);
+  if (length(q) > 6.0) return vec2(length(q) - 4.0, 0.0);
+  vec2 r = vec2(sdBox(q - vec3(0.0, 2.45, -0.05), vec3(2.05, 0.06, 0.85)), 7.0);
+  vec3 pq = q; pq.x = abs(pq.x) - 1.98; pq.z -= 0.7;
+  r = opU(r, vec2(sdBox(pq - vec3(0.0, 1.2, 0.0), vec3(0.04, 1.2, 0.04)), 7.0));
+  r = opU(r, vec2(sdBox(q - vec3(0.0, 1.3, 0.72), vec3(1.95, 1.05, 0.02)), 20.0));
+  r = opU(r, vec2(sdBox(q - vec3(0.0, 0.48, 0.45), vec3(1.2, 0.04, 0.18)), 7.0));
+  r = opU(r, vec2(sdBox(q - vec3(-1.98, 1.3, 0.0), vec3(0.05, 1.0, 0.68)), 21.0));
+  return r;
+}
+
 vec2 map(vec3 p) {
   vec2 r = vec2(p.y, 1.0);
   float nearPath = sdBox2(vec2(p.z - 2.0, p.y + 0.425), vec2(4.0, 0.575));
@@ -262,6 +324,8 @@ vec2 map(vec3 p) {
   r = opU(r, parkedCar(p, 7.4, 2.0, 14.95, 0.6, 0.0));
   r = opU(r, parkedCar(p, 8.6, 6.0, 7.05, 0.35, 5.0));
   r = opU(r, trees(p));
+  r = opU(r, powerPoles(p));
+  r = opU(r, busStop(p));
   return r;
 }
 
@@ -408,7 +472,7 @@ Surf surface(vec3 p, vec3 n, float m) {
     s.alb = fract(p.x / 0.7) < 0.5 ? a : vec3(0.62, 0.58, 0.5);
   } else if (m < 15.5) { // cornices, bands, chimneys
     s.alb = facadeCol(floor(p.x / BW)) * 0.75 + 0.06;
-  } else { // shop glass: lit shops show shelves and a counter
+  } else if (m < 16.5) { // shop glass: lit shops show shelves and a counter
     float id = floor(p.x / BW);
     s.alb = vec3(0.03, 0.035, 0.05);
     s.wet = 0.3;
@@ -419,6 +483,16 @@ Surf surface(vec3 p, vec3 n, float m) {
       s.emi = vec3(1.0, 0.74, 0.45) * 0.75 * shelf * counter * mull;
       s.wet = 0.1;
     }
+  } else if (m < 19.5) { // timber power pole
+    s.alb = vec3(0.24, 0.2, 0.17);
+  } else if (m < 20.5) { // shelter glass
+    s.alb = vec3(0.04, 0.05, 0.07);
+    s.wet = 0.35;
+  } else { // the lit advert: a pale panel with a soft shape on it
+    vec2 a = vec2(p.z - 18.6, p.y - 1.3);
+    float blob = smoothstep(0.45, 0.4, length(a - vec2(0.05, 0.15)));
+    s.alb = vec3(0.1);
+    s.emi = mix(vec3(0.75, 0.85, 1.0), vec3(0.95, 0.45, 0.35), blob) * 0.9;
   }
   return s;
 }
@@ -473,6 +547,8 @@ uniform sampler2D uColour, uNormal, uPos, uRefl;
 uniform float uTime, uRain, uSlant;
 uniform vec4 uCar; // x, z, direction (+1/-1), on
 uniform vec3 uCarCol;
+uniform vec4 uWalker; // x, z, direction, on
+uniform vec3 uWalkerCol;
 out vec4 o;
 
 float shadowRay(vec3 ro, vec3 rd, float maxt) { return 1.0; }
@@ -561,10 +637,10 @@ void main() {
             carSdf(carLocal(wp + e.xyy)).x - carSdf(carLocal(wp - e.xyy)).x,
             carSdf(carLocal(wp + e.yxy)).x - carSdf(carLocal(wp - e.yxy)).x,
             carSdf(carLocal(wp + e.yyx)).x - carSdf(carLocal(wp - e.yyx)).x));
-          vec3 alb = h.y < 9.5 ? uCarCol : vec3(0.03, 0.04, 0.06);
+          vec3 alb = h.y < 6.5 ? vec3(0.6) : h.y < 9.5 ? uCarCol : vec3(0.03, 0.04, 0.06);
           vec3 c = alb * toon(lightAt(wp, cn, false));
           // Glossy top: a flat band of sky and lamp light.
-          if (h.y < 9.5 && cn.y > 0.6) c += vec3(0.12, 0.1, 0.1);
+          if (h.y > 8.5 && h.y < 9.5 && cn.y > 0.6) c += vec3(0.12, 0.1, 0.1);
           if (h.y > 9.5 && h.y < 10.5) c += vec3(0.05, 0.05, 0.08) * step(0.3, cn.y);
           // Lights: white at the front, red at the back.
           if (q.x > 1.95 && abs(abs(q.z) - 0.62) < 0.2 && abs(q.y - 0.72) < 0.1) c = vec3(1.6, 1.5, 1.3);
@@ -608,7 +684,57 @@ void main() {
     }
   }
 
+  // Someone walking past with an umbrella.
+  if (uWalker.w > 0.5) {
+    vec3 ro = CAM - vec3(uWalker.x, 1.25, uWalker.y);
+    vec2 tb = boxHit(ro, rd, vec3(1.1, 1.3, 1.1));
+    float front = min(t, carT);
+    if (tb.x < tb.y && tb.y > 0.0 && tb.x < front) {
+      float tt = max(tb.x, 0.0);
+      float closest = 1e9;
+      float phase = uWalker.x * 3.4;
+      for (int i = 0; i < 40; i++) {
+        vec3 wp = CAM + rd * tt;
+        vec3 q = wp - vec3(uWalker.x, 0.0, uWalker.y);
+        q.x *= uWalker.z;
+        vec2 h = walkerSdf(q, phase);
+        closest = min(closest, h.x);
+        if (h.x < 0.002) {
+          vec2 e = vec2(0.003, 0.0);
+          vec3 wn = normalize(vec3(
+            walkerSdf(q + e.xyy, phase).x - walkerSdf(q - e.xyy, phase).x,
+            walkerSdf(q + e.yxy, phase).x - walkerSdf(q - e.yxy, phase).x,
+            walkerSdf(q + e.yyx, phase).x - walkerSdf(q - e.yyx, phase).x));
+          wn.x *= uWalker.z;
+          vec3 alb = h.y > 23.5 ? uWalkerCol : h.y > 22.5 ? vec3(0.06, 0.06, 0.07) : vec3(0.16, 0.15, 0.2);
+          col = alb * toon(lightAt(wp, wn, false) + vec3(0.04));
+          carT = tt;
+          break;
+        }
+        tt += h.x;
+        if (tt > tb.y || tt > front) break;
+      }
+      if (carT > 1e8 && closest < 0.012 * tt / 10.0 + 0.006) { col = vec3(0.02, 0.02, 0.04); }
+    }
+  }
+
   float tv = min(t, carT);
+
+  // Power lines: three wires on the cross-arm and one lower, sagging between poles.
+  for (int i = 0; i < 4; i++) {
+    float zw = POLE_Z + (i == 0 ? -0.85 : i == 1 ? 0.0 : i == 2 ? 0.85 : -0.4);
+    float y0 = i == 3 ? 7.8 : 8.72;
+    float tz = (zw - CAM.z) / rd.z;
+    if (tz <= 0.0 || tz > tv || tz > 150.0) continue;
+    vec3 P = CAM + rd * tz;
+    float u = fract((P.x - POLE_OFF) / POLE_GAP);
+    float wy = y0 - 1.1 * 4.0 * u * (1.0 - u);
+    float wpx = tz / (min(uRes.x, uRes.y) * 0.95);
+    float line = 1.0 - smoothstep(0.6 * wpx, 1.4 * wpx, abs(P.y - wy));
+    // Dark against the sky, a faint wet glint against dark walls.
+    vec3 wc = lum(col) > 0.1 ? vec3(0.02, 0.02, 0.04) : vec3(0.2, 0.18, 0.17) + toon(lightAt(P, vec3(0.0, 1.0, 0.0), false)) * 0.4;
+    col = mix(col, wc, line * 0.85 * (1.0 - smoothstep(90.0, 150.0, tz)));
+  }
 
   // Every lamp streaks down the wet road (the stored reflection is too coarse to catch them).
   if (g3.a > 0.01 && carT > 1e8) {
@@ -678,15 +804,24 @@ void main() {
     col += (vec3(0.07, 0.08, 0.1) + lit * 0.7) * line * (i == 0 ? 0.35 : i == 1 ? 0.45 : 0.4);
   }
 
-  // Ink outlines where depth jumps or the surface turns a corner.
+  // Ink outlines: where depth jumps, the surface turns a corner, or the material changes.
+  // Compared with all four neighbours so lines don't break up.
   if (carT > 1e8) {
     float c0 = 1.0 / t;
-    float cl = 1.0 / at(uPos, ip + ivec2(-1, 0)).w, cr = 1.0 / at(uPos, ip + ivec2(1, 0)).w;
-    float cd = 1.0 / at(uPos, ip + ivec2(0, -1)).w, cu = 1.0 / at(uPos, ip + ivec2(0, 1)).w;
-    float lap = max(abs(cl + cr - 2.0 * c0), abs(cd + cu - 2.0 * c0)) / c0;
-    vec3 nl = at(uNormal, ip + ivec2(1, 0)).xyz, nu = at(uNormal, ip + ivec2(0, 1)).xyz;
-    float crease = 1.0 - min(dot(n, nl), dot(n, nu));
-    float edge = max(smoothstep(0.06, 0.14, lap), smoothstep(0.25, 0.45, crease) * step(t, 120.0));
+    float lap = 0.0, crease = 0.0, matEdge = 0.0;
+    float m0 = g1.w;
+    for (int i = 0; i < 4; i++) {
+      ivec2 o1 = i == 0 ? ivec2(1, 0) : i == 1 ? ivec2(-1, 0) : i == 2 ? ivec2(0, 1) : ivec2(0, -1);
+      vec4 pa = at(uPos, ip + o1), pb = at(uPos, ip - o1);
+      lap = max(lap, abs(1.0 / pa.w + 1.0 / pb.w - 2.0 * c0) / c0);
+      vec4 na = at(uNormal, ip + o1);
+      crease = max(crease, 1.0 - dot(n, na.xyz));
+      // Only draw a material line on one side, so it stays one pixel thin.
+      if (i == 0 || i == 2) matEdge = max(matEdge, step(0.5, abs(na.w - m0)));
+    }
+    float near = step(t, 140.0);
+    float edge = max(smoothstep(0.006, 0.02, lap), smoothstep(0.2, 0.4, crease) * near);
+    edge = max(edge, matEdge * near * 0.8);
     col = mix(col, vec3(0.02, 0.02, 0.045), edge * 0.9);
   }
 
@@ -800,22 +935,22 @@ void main() {
     clear = max(clear, w.w * 0.9);
     float fog = (1.0 - smoothstep(0.0, 1.0, clear)) * uThick * mix(1.0, 0.8, uv.y);
     fog *= 1.0 - w.z * 0.5;
-    float lod = fog * 5.2 + w.z * 1.2;
+    float lod = fog * 4.6 + w.z * 1.2;
     vec3 sharp = textureLod(uScene, sp, w.z * 0.8).rgb;
     vec3 soft = blurAt(sp, max(lod, 0.001));
     col = mix(sharp, soft, smoothstep(0.0, 0.25, fog));
     vec3 heavy = textureLod(uScene, uv, 6.0).rgb;
-    vec3 fogCol = vec3(0.07, 0.075, 0.09) + heavy * 0.8;
+    vec3 fogCol = vec3(0.075, 0.085, 0.105) + vec3(lum(heavy)) * 0.35 + heavy * 0.2;
     // Condensation catches the light in tiny specks.
     float speck = step(0.93, hash2(floor(P / 2.0))) * 0.5;
-    col = mix(col, fogCol * (1.0 + speck * 0.5), fog * 0.55);
+    col = mix(col, fogCol * (1.0 + speck * 0.4), fog * 0.45);
     // Halos around bright lights, in flat rings: wider in fog.
     vec3 bl = textureLod(uScene, uv, 3.0 + fog * 2.0).rgb;
     float hl = max(lum(bl) - 0.3, 0.0) * (0.6 + fog * 2.0);
     float ring = floor(hl * 9.0) / 9.0;
     col += normalize(bl + 1e-3) * ring * 0.4;
     // A thin bright rim on each drop, darker inside edge: they read as lenses.
-    col += vec3(0.08, 0.08, 0.1) * w.z * (1.0 - w.z) * 4.0;
+    col += vec3(0.05, 0.055, 0.07) * w.z * (1.0 - w.z) * 2.5;
     // The faintest reflection of the room on the glass.
     col += vec3(0.02, 0.012, 0.008) * (1.0 - uv.y);
     // Ink line where glass meets frame.

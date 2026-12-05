@@ -18,7 +18,8 @@ export function createStreet(canvas: HTMLCanvasElement) {
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) return null;
 
   // /?street&clear: no fog, for judging the street itself.
-  const noFog = new URLSearchParams(location.search).has('clear');
+  const look = new URLSearchParams(location.search);
+  const noFog = look.has('clear');
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // --- Programs ---
@@ -235,12 +236,49 @@ export function createStreet(canvas: HTMLCanvasElement) {
       car.x = car.dir > 0 ? -30 : 160;
       car.colour = carColours[Math.floor(Math.random() * carColours.length)];
     }
+    if (castStill) return;
     car.x += car.dir * T.carSpeed * dt;
     if (car.x < -35 || car.x > 165) {
       car.on = false;
       car.wait = T.carGapMin + Math.random() * (T.carGapMax - T.carGapMin);
     }
   }
+
+  // --- Now and then someone walks past with an umbrella, on the far footpath ---
+  const walker = { on: false, x: 0, z: 17.3, dir: 1, colour: [0.6, 0.1, 0.08], wait: 10 + Math.random() * 20 };
+  const umbrellas = [
+    [0.62, 0.1, 0.08],
+    [0.75, 0.6, 0.12],
+    [0.1, 0.38, 0.4],
+    [0.06, 0.06, 0.08],
+    [0.5, 0.42, 0.6],
+  ];
+  function updateWalker(dt: number) {
+    if (reduceMotion) return;
+    if (!walker.on) {
+      walker.wait -= dt;
+      if (walker.wait > 0) return;
+      walker.on = true;
+      walker.dir = Math.random() < 0.5 ? 1 : -1;
+      // Near footpath (below the window) a bit more often than the far one.
+      walker.z = Math.random() < 0.6 ? 3.4 + Math.random() * 1.6 : 17.0 + Math.random() * 0.8;
+      walker.x = walker.dir > 0 ? -20 : 110;
+      walker.colour = umbrellas[Math.floor(Math.random() * umbrellas.length)];
+    }
+    if (castStill) return;
+    walker.x += walker.dir * T.walkSpeed * dt;
+    if (walker.x < -15 || walker.x > 115) {
+      walker.on = false;
+      walker.wait = T.walkGapMin + Math.random() * (T.walkGapMax - T.walkGapMin);
+    }
+  }
+
+  // /?street&cast: park the car and the walker in view and hold them still, for checking how they look.
+  if (look.has('cast')) {
+    Object.assign(car, { on: true, x: 22, z: 8.6, dir: -1 });
+    Object.assign(walker, { on: true, x: 16, z: 4.2, dir: 1 });
+  }
+  const castStill = look.has('cast');
 
   // --- Drawing ---
   let time = 0;
@@ -256,6 +294,7 @@ export function createStreet(canvas: HTMLCanvasElement) {
     time += reduceMotion ? dt * 0.3 : dt;
     updateFog(dt);
     updateCar(dt);
+    updateWalker(dt);
     const target = T.rainSettled + (T.rainStirred - T.rainSettled) * s.energy;
     rain += (target - rain) * Math.min(1, dt / 3);
     slant += (s.gust * T.rainSlant * Math.sign(s.vx || 1) - slant) * Math.min(1, dt / 1.5);
@@ -285,6 +324,8 @@ export function createStreet(canvas: HTMLCanvasElement) {
     gl!.uniform1f(scene.u('uSlant'), reduceMotion ? 0 : slant);
     gl!.uniform4f(scene.u('uCar'), car.x, car.z, car.dir, car.on ? 1 : 0);
     gl!.uniform3fv(scene.u('uCarCol'), car.colour);
+    gl!.uniform4f(scene.u('uWalker'), walker.x, walker.z, walker.dir, walker.on ? 1 : 0);
+    gl!.uniform3fv(scene.u('uWalkerCol'), walker.colour);
     ['uColour', 'uNormal', 'uPos', 'uRefl'].forEach((n, i) => bindTex(scene, n, i, gTex[i]));
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
     gl!.bindTexture(gl!.TEXTURE_2D, sceneTex);

@@ -104,6 +104,12 @@ Goal: the first moment and everything around the sound.
 
 - A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
 - **Street through the window (5 Dec, sketch at `/?street`, `/?street&clear` without fog):** a fresh start on the fogged-window idea (the earlier `/?glass` sketch is on branch `claude/happy-darwin-te3irl`). A real 3D street built in a shader and drawn cel-shaded: facades with recessed windows and sills, lit shopfronts, awnings, lamps, parked cars, trees, a skyline behind, wet road with streaky reflections, rain, the odd passing car. Seen through a painted sash window. Moving wipes the fog; stillness lets it return at the settle pace; stirring brings heavier, slanting rain. Tyler to judge before it replaces the star field.
+- **Street plan (agreed 5 Dec), stopping after each step for Tyler to look:**
+  1. Polish: clean window outlines, sharper cars, thinner cooler fog, more street life (power lines, bus stop, maybe one person with an umbrella, Tyler to judge).
+  2. Smoother on load: compile shaders in the background, size build strips to fit each frame, a quick rough pass first, build behind full fog during the intro then fade in, pause building while audio starts, keep the old picture on rotate.
+  3. Tie to the music, subtly: chord changes light or darken a window, key changes switch off a shop light or flicker a lamp, lamp glow breathes with the drone, hits start a drop running, settled means glassier puddles and fewer cars.
+  4. Phone testing: frame rate and build time in the debug readout, check audio dropouts, fall back to 30 fps and lower detail if needed.
+  5. Make it the main view at `/`, star field as fallback, reduce-motion respected, intro and how-it-works updated. Live only when Tyler says.
 - Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting. Tyler likes the star field (`src/field.ts`): keep it as the base. Moving stars draw smooth fading tails and the canvas is cleared every frame, so nothing is left behind.
 - A quiet "jnsy.studio" link back to the main site, top-left (debug readout moved to top-right).
 - Volume and mute, and a gentle fade in and out.
