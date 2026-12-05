@@ -88,6 +88,10 @@ export const live = {
   windFreq: T.windLow as number,
   windGain: T.windQuiet as number,
   windPan: 0,
+  /** Stereo spread of the stretched layers, 0 to 1 (grows with the stretch). */
+  width: T.stereoWidth as number,
+  rainRate: T.rainSettled as number,
+  choirLevel: 0,
   delaySend: T.delaySettled as number,
   reverbSend: T.reverbSettled as number,
   /** 0 = stirred (a pulse), 1 = settled (free time, no beat). */
@@ -104,9 +108,17 @@ export function updateMapping(s: StirState) {
   const ax = live.axes;
 
   live.looseness = 1 - e;
+  live.rainRate =
+    lerp(T.rainSettled, T.rainStirred, e) * lerp(T.rainAxisLow, T.rainAxisHigh, ax.rainDensity) * (1 + drift('rain'));
+  live.choirLevel =
+    lerp(T.choirStirred, T.choirSettled, 1 - e) * lerp(T.choirAxisLow, T.choirAxisHigh, ax.choirLevel) * (1 + drift('choir'));
+
   live.delaySend = lerp(T.delaySettled, T.delayStirred, e);
   live.reverbSend = lerp(T.reverbSettled, T.reverbStirred, e) * (1 + drift('reverb'));
   live.stretch = logLerp(T.stretchSettled, T.stretchStirred, e) * (1 + drift('stretch'));
+  // Stereo opens out as the stretch deepens (measured on the same log scale).
+  const depth = Math.log(live.stretch / T.stretchStirred) / Math.log(T.stretchSettled / T.stretchStirred);
+  live.width = T.stereoWidth * clamp01(depth);
   live.dry = clamp01(lerp(T.drySettled, T.dryStirred, e) + drift('dry'));
 
   // Chords: position sets the filter, a hard stir opens it a touch. Capped at 4 kHz.

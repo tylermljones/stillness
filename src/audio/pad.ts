@@ -48,18 +48,23 @@ interface Note {
   fader: Fader;
 }
 
-/** A pad voice: plays one note at a time, fading between notes. */
-class Voice {
+/**
+ * A voice that plays one note at a time, fading between notes (used by the pad
+ * and the choir). `vibrato`, if given, wobbles every oscillator's pitch (cents).
+ */
+export class Voice {
   private ctx: AudioContext;
   private dest: AudioNode;
   private type: OscillatorType;
   private detunes: number[];
+  private vibrato?: AudioNode;
   private current: Note | null = null;
-  constructor(ctx: AudioContext, dest: AudioNode, type: OscillatorType, detunes: number[]) {
+  constructor(ctx: AudioContext, dest: AudioNode, type: OscillatorType, detunes: number[], vibrato?: AudioNode) {
     this.ctx = ctx;
     this.dest = dest;
     this.type = type;
     this.detunes = detunes;
+    this.vibrato = vibrato;
   }
   get midi() {
     return this.current?.midi ?? 0;
@@ -71,13 +76,17 @@ class Voice {
     if (old) {
       old.fader.fadeTo(0, now, fade);
       for (const o of old.oscs) o.stop(now + fade + 0.05);
-      old.oscs[0].onended = () => old.fader.node.disconnect();
+      old.oscs[0].onended = () => {
+        old.fader.node.disconnect();
+        for (const o of old.oscs) this.vibrato?.disconnect(o.detune);
+      };
     }
     const fader = new Fader(this.ctx);
     fader.node.connect(this.dest);
     const oscs = this.detunes.map((detune) => {
       const o = new OscillatorNode(this.ctx, { type: this.type, frequency: freqOf(midi), detune });
       o.connect(fader.node);
+      this.vibrato?.connect(o.detune);
       o.start(now);
       return o;
     });

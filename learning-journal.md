@@ -201,3 +201,18 @@
 **New concepts.**
 - **Impulse response:** a recording (or here, a recipe) of how a room answers a single click. A convolution reverb plays every sound through it, so the music sounds like it's in that room.
 - **Feedback (in a delay):** sending part of the echo back into the delay so it echoes again, a little quieter each time.
+
+## 2026-12-05: Stereo stretch, rain and choir
+
+**What Tyler asked for.** Stereo that grows as it stretches, plus the rain and choir layers, each with its own hidden landscape that drifts. The last sound step before visuals.
+
+**What changed.**
+- **Stereo stretch.** The stretch makes three overlapping layers of haze. Before, they were all in the middle. Now each has its own place (left, centre, right), and how far apart they sit follows how stretched the sound is: in the middle while you stir, opening out to full width as it settles.
+- **Rain.** Tiny droplets, each a split-second burst of hiss tuned to its own pitch, loudness and place left to right, with the odd fuller "plop". They arrive at random like real rain: a light patter (about 9 a second) while stirring, the odd drip when settled. They sit beside the stretch, with a little reverb.
+- **Choir.** Soft voices an octave above the chords, following them and fading between notes like the pad. They sound vocal because of formant filters, and slowly morph through "oo", "oh" and "ah". A gentle vibrato. It blooms as the piece settles and is nearly gone while stirring. Kept a little below the chords.
+- Both new layers have their own landscape on the field and their own slow drift.
+
+**Tested in a browser.** Left and right of the stretch were identical when stirred and very different when settled (stereo width 0 to 0.97). Rain went from 9 drops a second stirred to the odd drip settled; the choir from almost nothing to full. Loudness the same. No errors.
+
+**New concept.**
+- **Formants:** the bands of frequencies your mouth shape boosts. They're what makes "ah" sound different from "oo" at the same pitch.

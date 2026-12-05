@@ -82,8 +82,9 @@ Detailed plan agreed 5 Dec 2026. Our own code now decides *when* and *which* not
 - **3a, harmony (built):** chords move between random chords from the current key every 8 to 20 s, with smooth voice leading; moving voices fade (not slide) to the new note, and semitone clashes are avoided in the chord, arpeggio and hits. The key drifts one note at a time every 2 to 5 minutes around the circle of fifths ("wander freely"), landing on a chord both keys share. Since 5 Dec it is only ever dorian or lydian (starts C dorian): about a third of shifts swap home between the two on the same notes. The half-diminished chord is never used.
 - **5 Dec, hidden landscape (built):** position no longer reads straight axes. Each setting reads its own bumpy terrain (a faint tendency plus two random ripples per visit) that creeps over a few minutes. Wind pan mostly follows its own terrain.
 - **3b, loose time (built):** while stirred the arpeggio has a 2 s pulse whose tempo swells ±15% over about 40 s, notes landing up to 8% early or late. As it settles it blends into free time: each note after its own 1.5 to 5 s gap.
-- **3c, space (partly built):** a very subtle stereo delay (0.43 / 0.61 s, darkening repeats) then a 5 s generated reverb, both after the stretch, wetter when settled. Still to do: per-layer stereo in the stretch.
-- **3d, new layers:** rain or droplets (beside the stretch) and a choir-like pad (formant filters, follows the chords, blooms when settled).
+- **3c, space (built):** a very subtle stereo delay (0.43 / 0.61 s, darkening repeats) then a 5 s generated reverb, both after the stretch, wetter when settled. The stretch is stereo: its layers sit left, centre and right, spreading from mono (stirred) to full width (settled).
+- **3d, new layers (built):** rain (random droplets of filtered noise, about 9 a second stirred to the odd drip settled, beside the stretch) and a choir (sawtooths through morphing oo/oh/ah formant filters, an octave above the chords, blooms when settled, through the stretch). Each has its own landscape and drift.
+- **Next:** Tyler's plan is Phase 4 (visuals), then adding it to the work section. 3e (hour-long soak test, resuming after the iPhone locks) is still open.
 - **3e, long play:** hour-long soak test, and resuming after the iPhone locks.
 
 Goal: make it beautiful, and make the settled state last for hours.

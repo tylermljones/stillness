@@ -59,6 +59,8 @@ export const TUNING = {
     arpDensity: 45, // up and right is a bit fuller
     droneLevel: 250, // low is a bit fuller
     windPan: 0, // wind leans a bit towards you
+    rainDensity: 300, // low and a bit right is a bit wetter
+    choirLevel: 200, // left and a bit low has a bit more choir
   },
   axisJitter: 20,
   /** How strongly the faint tendency shows through the bumps. */
@@ -137,6 +139,40 @@ export const TUNING = {
   windPanFollow: 0.3,
   windPanLandscape: 0.8,
 
+  // --- Stereo stretch ---
+  /** How wide the stretched layers spread, fully settled (1 = hard left, centre, hard right). Grows with the stretch. */
+  stereoWidth: 1,
+
+  // --- Rain (beside the stretch) ---
+  /** Droplets per second, settled and stirred (before the landscape). */
+  rainSettled: 0.4,
+  rainStirred: 9,
+  /** The rain landscape scales that rate between these. */
+  rainAxisLow: 0.15,
+  rainAxisHigh: 1.6,
+  /** Droplet pitch range (Hz), chance of a fuller low plop, and overall level. */
+  rainLow: 2000,
+  rainHigh: 7000,
+  rainPlopChance: 0.12,
+  rainLevel: 0.12,
+
+  // --- Choir (through the stretch) ---
+  /** Level stirred and settled (it blooms as it settles), before its landscape. Kept quiet: it turns sentimental fast. */
+  choirStirred: 0.1,
+  choirSettled: 1,
+  /** The choir landscape scales the level between these. */
+  choirAxisLow: 0.25,
+  choirAxisHigh: 1,
+  /** Per-voice level, detune, vibrato (rate Hz, depth cents), and seconds to morph through oo, oh, ah. */
+  choirVoiceLevel: 0.03,
+  choirDetuneCents: 6,
+  choirVibratoRate: 4.6,
+  choirVibratoCents: 9,
+  choirVowelSeconds: 24,
+  /** Vowel band sharpness and the make-up gain the narrow bands need. */
+  choirFormantQ: 8,
+  choirFormantBoost: 3,
+
   // --- Space (after the stretch) ---
   /** Echo lengths, left and right (seconds), how much of each echo comes back round, and how dark it gets (Hz). */
   delayLeft: 0.43,
@@ -152,7 +188,7 @@ export const TUNING = {
   /** Reverb length (seconds; the heaviest new piece on phones, so shorten if it struggles) and level. */
   reverbSeconds: 5,
   reverbLevel: 0.7,
-  /** How much goes into the reverb, stirred and settled, and a small fixed amount of wind. */
+  /** How much goes into the reverb, stirred and settled, and a small fixed amount of wind and rain. */
   reverbStirred: 0.25,
   reverbSettled: 0.6,
   reverbWindSend: 0.15,
@@ -179,6 +215,8 @@ export const TUNING = {
     windTone: { depth: 0.15, seconds: 31 },
     windPan: { depth: 0.3, seconds: 19 },
     reverb: { depth: 0.15, seconds: 43 },
+    rain: { depth: 0.3, seconds: 41 },
+    choir: { depth: 0.25, seconds: 59 },
   },
 
   // --- Overall ---

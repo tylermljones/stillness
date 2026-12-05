@@ -16,6 +16,10 @@
 // frequency from one slice and keeps re-randomising it. It no longer reads the
 // recording at all, which also skips half the maths while holding.
 //
+// Stereo: each layer sits at its own place left to right (spread evenly, so
+// with 3 layers: left, centre, right). How far apart they sit (`width`) is set
+// by the page and grows as the stretch deepens, so the haze opens out wide.
+//
 // The FFT work for each slice is spread across many small audio blocks rather
 // than done all at once, so no single block is much heavier than the others.
 // Phones care about the worst block, not the average.
@@ -108,6 +112,7 @@ class Layer {
   private held = false; // true while `mag` is a frozen snapshot for hold
   private lagLimit = 0; // this layer's current drift limit, in samples
   readonly offset: number; // how far behind live this layer sits, in samples
+  readonly place: number; // where it sits left to right at full width, -1 to 1
   private readPos = 0;
   private step = 0;
   private readonly totalSteps: number;
@@ -116,6 +121,7 @@ class Layer {
   constructor(fft: FFT, playhead: number, index = 0, count = 1) {
     const stagger = index / count;
     this.offset = Math.round(index * LAYER_SPACING_SECONDS * sampleRate);
+    this.place = count > 1 ? -1 + (2 * index) / (count - 1) : 0;
     this.fft = fft;
     this.n = fft.size;
     this.hop = this.n / 2;
@@ -147,11 +153,11 @@ class Layer {
     return this.held;
   }
 
-  // Adds this layer's output for one block into `out`.
-  render(out: Float32Array, gain: number, ctx: StretchContext) {
+  // Adds this layer's output for one block into the left and right mixes.
+  render(left: Float32Array, right: Float32Array, gainL: number, gainR: number, ctx: StretchContext) {
     for (let k = 0; k < this.stepsPerBlock && this.step < this.totalSteps; k++) this.runStep(ctx);
 
-    for (let i = 0; i < out.length; i++) {
+    for (let i = 0; i < left.length; i++) {
       if (this.readPos >= this.hop) {
         // Safety net: if the job is somehow behind, finish it now.
         while (this.step < this.totalSteps) this.runStep(ctx);
@@ -159,7 +165,9 @@ class Layer {
         this.readPos = 0;
         this.step = 0;
       }
-      out[i] += this.playing[this.readPos++] * gain;
+      const v = this.playing[this.readPos++];
+      left[i] += v * gainL;
+      right[i] += v * gainR;
     }
   }
 
@@ -259,6 +267,8 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   ring = new Float32Array(Math.round(RING_SECONDS * sampleRate));
   written = 0; // total samples ever recorded
   stretch = 1;
+  private width = 0; // how far apart the layers sit, 0 (mono) to 1
+  private targetWidth = 0;
   // Hann analysis loses some level; this brings it back to roughly the input level.
   levelFix = 1 / Math.sqrt(0.375);
   private windowSize = 8192;
@@ -268,7 +278,8 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   private hann = new Map<number, Float32Array>();
   private sine = new Map<number, Float32Array>();
   private mono = new Float32Array(BLOCK);
-  private mix = new Float32Array(BLOCK);
+  private mixL = new Float32Array(BLOCK);
+  private mixR = new Float32Array(BLOCK);
 
   // Stats sent to the page a few times a second.
   private now: () => number;
@@ -295,6 +306,7 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
     this.port.onmessage = (e: MessageEvent) => {
       const m = e.data;
       if (typeof m.stretch === 'number') this.stretch = m.stretch;
+      if (typeof m.width === 'number') this.targetWidth = Math.min(1, Math.max(0, m.width));
       if (typeof m.windowSize === 'number' && m.windowSize !== this.windowSize) {
         this.windowSize = m.windowSize;
         this.buildLayers();
@@ -375,15 +387,23 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
     }
     this.written += len;
 
-    // 2. Stretch: sum every layer. Uncorrelated layers add up in power, hence sqrt.
-    const mix = this.mix;
-    mix.fill(0);
+    // 2. Stretch: sum every layer, each placed left to right (equal power, so
+    // the level holds as it moves). Uncorrelated layers add up in power, hence sqrt.
+    const { mixL, mixR } = this;
+    mixL.fill(0);
+    mixR.fill(0);
+    this.width += (this.targetWidth - this.width) * 0.01; // ease, so it never jumps
     const gain = 1 / Math.sqrt(this.layers.length);
-    for (const layer of this.layers) layer.render(mix, gain, this);
+    for (const layer of this.layers) {
+      const angle = ((layer.place * this.width + 1) * Math.PI) / 4;
+      layer.render(mixL, mixR, gain * Math.SQRT2 * Math.cos(angle), gain * Math.SQRT2 * Math.sin(angle), this);
+    }
 
-    // 3. Same signal to every output channel (mono for this test).
-    for (const ch of outputs[0]) ch.set(mix.subarray(0, len));
-    for (let i = 0; i < len; i++) this.outSq += mix[i] * mix[i];
+    // 3. Out, in stereo (a mono output just gets the left).
+    const out = outputs[0];
+    out[0]?.set(mixL.subarray(0, len));
+    out[1]?.set(mixR.subarray(0, len));
+    for (let i = 0; i < len; i++) this.outSq += (mixL[i] * mixL[i] + mixR[i] * mixR[i]) / 2;
 
     // 4. Heartbeat. The audio thread keeps running when the tab is hidden, but
     // the page's animation timer stops, so the page uses this to keep time.

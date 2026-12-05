@@ -53,7 +53,7 @@ async function enter() {
     };
 
     // For tests and poking around in the browser console.
-    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stir: stir.state, live, hits, notes, harmony, pad: mix.pad };
+    (window as unknown as { __stillness: unknown }).__stillness = { ctx, stir: stir.state, live, hits, notes, harmony, pad: mix.pad, choir: mix.choir, stretch: engine.stretch };
     intro.hidden = true;
   } catch (err) {
     console.error(err);
@@ -73,9 +73,10 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext, h: Ha
     `where    x ${f(st.x)}  y ${f(st.y)}`,
     `axes     ${Object.entries(live.axes).map(([k, v]) => `${k} ${f(v)}`).join('  ')}`,
     `chords   ${Math.round(live.chordLpf)} Hz   arp ${f(live.arpChance)}   drone ${f(live.droneGain)}`,
-    `stretch  ${live.stretch.toFixed(1)}x`,
+    `stretch  ${live.stretch.toFixed(1)}x   width ${f(live.width)}`,
     `dry/wet  ${f(live.dry)} / ${f(1 - live.dry)}`,
     `wind     ${Math.round(live.windFreq)} Hz, ${f(live.windGain)}`,
+    `rain     ${live.rainRate.toFixed(1)} drops/s   choir ${f(live.choirLevel)}`,
     `output   ${out.toFixed(3)}`,
     s
       ? `load     ${loadPercent(s.avgMs, s).toFixed(0)}% avg, ${loadPercent(s.maxMs, s).toFixed(0)}% peak (${s.timer})`

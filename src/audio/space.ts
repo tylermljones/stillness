@@ -4,7 +4,7 @@
 //         ├─ delay send ─ echoes (L and R) ─┬─── output
 //         │                                 └─┐
 //         └─ reverb send ─────────────────────┴─ reverb ─ output
-//  wind ─────────────────── (small send) ─────── reverb
+//  wind, rain ───────────── (small send) ─────── reverb
 //
 // The reverb is a ConvolverNode: it plays every sound through a recipe for a
 // room (an "impulse response"). Ours is made in code, nothing recorded: a few
@@ -16,8 +16,8 @@ import { TUNING as T } from '../tuning.ts';
 export interface Space {
   /** The music after the stretch (plain and stretched). */
   input: AudioNode;
-  /** Wind, for a small fixed send into the reverb. */
-  windInput: AudioNode;
+  /** Wind and rain, for a small fixed send into the reverb. */
+  noiseInput: AudioNode;
   output: AudioNode;
   /** Send levels from the live settings. Call every frame. */
   update(delaySend: number, reverbSend: number): void;
@@ -50,16 +50,16 @@ export function createSpace(ctx: AudioContext): Space {
   // --- Reverb ---
   const reverb = new ConvolverNode(ctx, { buffer: impulse(ctx, T.reverbSeconds) });
   const reverbSend = new GainNode(ctx, { gain: 0 });
-  const windSend = new GainNode(ctx, { gain: T.reverbWindSend });
+  const noiseSend = new GainNode(ctx, { gain: T.reverbWindSend });
   const reverbReturn = new GainNode(ctx, { gain: T.reverbLevel });
   input.connect(reverbSend).connect(reverb);
   echoes.connect(reverb);
-  windSend.connect(reverb);
+  noiseSend.connect(reverb);
   reverb.connect(reverbReturn).connect(output);
 
   return {
     input,
-    windInput: windSend,
+    noiseInput: noiseSend,
     output,
     update(delayLevel, reverbLevel) {
       const t = ctx.currentTime;
