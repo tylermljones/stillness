@@ -7,6 +7,10 @@
 // the playhead moves slower than real time, the sound melts into a haze; when
 // it stops, the sound holds.
 //
+// The recording never overwrites audio a layer still needs. When a slow
+// stretch or a hold would fall off the old end, new sound is skipped instead
+// until there's room again, so whatever is being held stays held.
+//
 // The FFT work for each slice is spread across many small audio blocks rather
 // than done all at once, so no single block is much heavier than the others.
 // Phones care about the worst block, not the average.
@@ -21,6 +25,9 @@ declare function registerProcessor(name: string, ctor: unknown): void;
 
 const RING_SECONDS = 20;
 const BLOCK = 128;
+// How close the recording may come to the oldest audio a layer still needs.
+// Keep this below the clamp margin in clampPlayhead, or the two fight.
+const PROTECT_MARGIN = BLOCK * 2;
 
 class FFT {
   readonly size: number;
@@ -198,7 +205,7 @@ interface StretchContext {
 
 class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   ring = new Float32Array(Math.round(RING_SECONDS * sampleRate));
-  written = 0; // total samples ever written
+  written = 0; // total samples ever stored (skipped sound isn't counted)
   stretch = 1;
   // Hann analysis loses some level; this brings it back to roughly the input level.
   levelFix = 1 / Math.sqrt(0.375);
@@ -219,6 +226,7 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
   private statMax = 0;
   private inSq = 0;
   private outSq = 0;
+  private pausedBlocks = 0;
 
   constructor() {
     super();
@@ -301,14 +309,22 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
       const g = 1 / input.length;
       for (const ch of input) for (let i = 0; i < len; i++) mono[i] += ch[i] * g;
     }
+    for (let i = 0; i < len; i++) this.inSq += mono[i] * mono[i];
+    // Only store it if that doesn't overwrite audio a layer still needs.
+    // Otherwise skip this block: the held sound matters more than new sound.
     const ring = this.ring;
-    let w = this.written % ring.length;
-    for (let i = 0; i < len; i++) {
-      ring[w] = mono[i];
-      this.inSq += mono[i] * mono[i];
-      if (++w === ring.length) w = 0;
+    let oldestNeeded = Infinity;
+    for (const layer of this.layers) oldestNeeded = Math.min(oldestNeeded, Math.floor(layer.playhead));
+    if (this.written + len - ring.length + PROTECT_MARGIN <= oldestNeeded) {
+      let w = this.written % ring.length;
+      for (let i = 0; i < len; i++) {
+        ring[w] = mono[i];
+        if (++w === ring.length) w = 0;
+      }
+      this.written += len;
+    } else {
+      this.pausedBlocks++;
     }
-    this.written += len;
 
     // 2. Stretch: sum every layer. Uncorrelated layers add up in power, hence sqrt.
     const mix = this.mix;
@@ -334,8 +350,10 @@ class StretchProcessor extends AudioWorkletProcessor implements StretchContext {
         inRms: Math.sqrt(this.inSq / samples),
         outRms: Math.sqrt(this.outSq / samples),
         behindSec: (this.written - p0) / sampleRate,
+        recordingPaused: this.pausedBlocks > 0,
         timer: this.timer,
       });
+      this.pausedBlocks = 0;
       this.statBlocks = 0;
       this.statSum = 0;
       this.statMax = 0;

@@ -147,6 +147,7 @@ interface Stats {
   inRms: number;
   outRms: number;
   behindSec: number;
+  recordingPaused: boolean;
   timer: string;
 }
 
@@ -166,7 +167,9 @@ function watch(ctx: AudioContext, node: AudioWorkletNode, analyser: AnalyserNode
     loadEl.textContent = `${((s.avgMs / s.budgetMs) * 100).toFixed(0)}% avg, ${peakPct.toFixed(0)}% peak`;
     loadEl.className = peakPct > 70 ? 'bad' : peakPct > 40 ? 'warn' : 'ok';
     inMeter.value = s.inRms;
-    behindEl.textContent = `${s.behindSec.toFixed(1)} s behind live`;
+    behindEl.textContent = s.recordingPaused
+      ? `${s.behindSec.toFixed(1)} s back, recording paused to protect the hold`
+      : `${s.behindSec.toFixed(1)} s behind the newest sound`;
     // Chrome counts real audio dropouts for us. Other browsers: listen for crackles.
     const stats = (ctx as { playbackStats?: { underrunEvents: number; underrunDuration: number } })
       .playbackStats;
