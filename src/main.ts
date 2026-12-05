@@ -7,6 +7,7 @@ import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
 import { createField } from './field.ts';
 import { createWindow } from './window.ts';
+import { createGlassGL } from './glass-gl.ts';
 import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
 import { createConductor } from './conductor.ts';
@@ -20,8 +21,14 @@ const errorEl = $('error');
 const debugEl = $('debug');
 
 const stir = createStir(canvas);
-// /?window tries the fogged-window sketch; plain / keeps the star field.
-const field = new URLSearchParams(location.search).has('window') ? createWindow(canvas) : createField(canvas);
+// Fogged-window sketches: /?glass is the shader version, /?window the plain
+// canvas one. Plain / keeps the star field.
+const look = new URLSearchParams(location.search);
+const field = look.has('glass')
+  ? (createGlassGL(canvas) ?? createWindow(canvas))
+  : look.has('window')
+    ? createWindow(canvas)
+    : createField(canvas);
 
 async function enter() {
   enterBtn.disabled = true;

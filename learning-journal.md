@@ -249,3 +249,21 @@ The site still had the default favicon from Vite (the build tool). The new one m
 **New concepts.**
 - **Sprite:** a small image drawn once and then stamped many times, which is much cheaper than drawing the shape fresh each frame.
 - **Bokeh:** the soft round blobs an out-of-focus camera makes of points of light.
+
+## 2026-12-05: The fogged window as a shader
+
+**What Tyler asked for.** A shader version of the fogged window, after looking at Shadertoy.
+
+**What changed.**
+- **New version at `/?glass`.** `/?window` (the plain canvas version) and `/` (the star field) are unchanged.
+- **One shared window.** The fog, wiping, drips and lights moved into `src/glass.ts`, so both versions behave the same and only the painting differs.
+- **What the shader adds:** real defocus (a fog edge cuts straight through a blurred light), raindrops that come and go and work as tiny lenses showing an upside-down view of the city, fine beads of condensation, uneven fog, a wet road that ripples while you stir, grain and a soft vignette.
+- **A safety net.** If frames are mostly slow for a couple of seconds, it draws fewer pixels (softer, but smooth), down to about 40% resolution.
+- All written from scratch for this project. Shadertoy code is usually under a non-commercial licence that clashes with ours, so nothing was copied.
+
+**Tested in a browser.** Build passes, no errors, screenshots fogged and wiped look right. The test browser has no graphics chip (it fakes one on the main processor), so its speed says nothing about a real phone: the iPhone check with sound on is the real test.
+
+**New concepts.**
+- **Shader:** a small program the graphics chip runs once for every pixel, every frame. You don't draw shapes, you write a rule for "what colour is this pixel?".
+- **Uniform:** a value handed from the page to the shader each frame (the time, the stillness, the light positions).
+- **Texture:** an image the shader can read. Here the fog grid goes up each frame as a tiny greyscale image.

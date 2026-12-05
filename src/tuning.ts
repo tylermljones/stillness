@@ -216,5 +216,7 @@ export const TUNING = {
     reflection: 0.55,
     /** Film grain strength, 0 to 1. */
     grain: 0.05,
+    /** Shader version (/?glass): most device pixels per screen pixel. Lower is cheaper and softer. */
+    glScale: 1.5,
   },
 } as const;
