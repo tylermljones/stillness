@@ -201,3 +201,16 @@
 **New concepts.**
 - **Impulse response:** a recording (or here, a recipe) of how a room answers a single click. A convolution reverb plays every sound through it, so the music sounds like it's in that room.
 - **Feedback (in a delay):** sending part of the echo back into the delay so it echoes again, a little quieter each time.
+
+## 2026-12-05: Cleaner star trails, and a link home
+
+**What Tyler saw.** Moving stars left odd marks behind them.
+
+**Why.** The field never wiped the screen. Each frame it laid a see-through black sheet over the last one, so old stars faded slowly into trails. Two side effects: fast stars left a dotted line (one stamp per frame, with gaps), and the faintest leftovers never fully disappeared. Screen colours are whole numbers from 0 to 255, and 65% of a tiny number like 1 rounds back to 1, so faint grey smudges hung around forever.
+
+**The fix.** The screen is now wiped to pure black every frame, and each moving star draws its own tail: a smooth line pointing back the way it came, fading to nothing. Faster stars get longer tails (capped), still stars are plain dots. Same stars, same drift and stir, just tidy.
+
+**Also.** A small dim "jnsy.studio" link sits in the top-left corner, on the intro and in the field, and brightens when you hover. The debug readout (press D) moved to the top-right so they don't overlap.
+
+**New concept.**
+- **Gradient:** a colour that changes smoothly along a line. Each tail is a short line whose colour goes from the star's brightness to fully see-through.
