@@ -183,4 +183,38 @@ export const TUNING = {
 
   // --- Overall ---
   masterLevel: 0.9,
+
+  // --- The street through the window (visual sketch, open /?street) ---
+  street: {
+    /** Scene detail: most scene pixels per screen pixel, and a cap on the total (phones). */
+    sceneScale: 1,
+    sceneMaxPixels: 1_100_000,
+    /** Glass and frame detail: most device pixels per screen pixel. */
+    glassScale: 1.5,
+    /** The street is built once, a strip at a time: this many strips. */
+    buildStrips: 24,
+    /** Fog grid cell size in screen pixels: bigger is cheaper and softer. */
+    fogCell: 10,
+    /** Once wiped: seconds before the fog starts to return, then seconds to fog over fully. */
+    fogDelay: 6,
+    fogTime: 75,
+    /** How fast fog creeps in from the edges of a wiped patch (per second). */
+    fogCreep: 0.3,
+    /** How thick full fog is, 0 to 1. Kept moderate so the street still reads through it. */
+    fogThickness: 0.8,
+    /** Wiping brush radius as a share of the screen's shorter side, with pixel limits. */
+    brush: 0.075,
+    brushMin: 28,
+    brushMax: 80,
+    /** Rain, settled and stirred (0 to 1), and how far a gust slants it. */
+    rainSettled: 0.4,
+    rainStirred: 1,
+    rainSlant: 0.5,
+    /** A car passes every this many seconds (random in the range), at this speed (m/s). */
+    carGapMin: 18,
+    carGapMax: 45,
+    carSpeed: 9,
+    /** Film grain strength. */
+    grain: 0.035,
+  },
 } as const;

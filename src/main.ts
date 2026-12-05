@@ -6,6 +6,7 @@ import { createMix } from './audio/mix.ts';
 import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
 import { createField } from './field.ts';
+import { createStreet } from './street/street.ts';
 import { live, updateMapping } from './mapping.ts';
 import { createHarmony, type Harmony } from './harmony.ts';
 import { createConductor } from './conductor.ts';
@@ -19,7 +20,8 @@ const errorEl = $('error');
 const debugEl = $('debug');
 
 const stir = createStir(canvas);
-const field = createField(canvas);
+// /?street is the sketch of the rainy street through a window; plain / keeps the star field.
+const field = (new URLSearchParams(location.search).has('street') && createStreet(canvas)) || createField(canvas);
 
 async function enter() {
   enterBtn.disabled = true;

@@ -231,3 +231,22 @@
 ## 2026-12-05: A favicon of its own
 
 The site still had the default favicon from Vite (the build tool). The new one matches jnsy.studio's icon: the same near-black square, bone-coloured line and amber dot, all flat. Here the amber dot is a star with a short fading tail, like the stars in the field, and two tiny bone-coloured stars sit beside it. Both pages (the field and the test panel) already point at `public/favicon.svg`, so no other changes were needed.
+
+## 2026-12-05: The street through the window, from scratch
+
+**What Tyler asked for.** Start the shader again, same idea (a window on a rainy night) but fresh work: a cel-shaded view of a street from a window, rainy evening, street lamps, and actually build the scene rather than suggest it with blurry lights.
+
+**What's there now** (open `/?street`, or `/?street&clear` to see it without fog).
+- **A real street, built in 3D.** Buildings of different heights and colours (brick, cream plaster, slate, sage, terracotta) with recessed windows and sills, some lit warm, some TV-blue, some with curtains half drawn. Shopfronts on the ground floor, some lit with shelves inside, some with striped awnings. Chimneys, cornices, the odd alley. Lamp posts on both kerbs (one in ten is out, a few are newer white LEDs). Parked cars, trees, kerbs, paving, road markings, puddles, and a taller row of buildings behind against a low, town-lit sky.
+- **Cel shading.** Light comes in a few flat steps instead of smooth gradients, shadows have hard edges, and ink outlines trace every edge and corner.
+- **What moves.** Rain in three layers (lit amber where it passes a lamp), rings in the puddles, reflections that streak and ripple, light caught in the wet air around each lamp in flat rings, and a car that passes every half minute or so with its headlights lighting and reflecting in the road.
+- **The window.** A painted sash window and sill in front. Fog on the glass, beads of water that act as tiny lenses, and drops that run down leaving a clear trail. Moving wipes the fog away; when you're still it creeps back over about a minute and a half. Stirring brings heavier rain that slants with your movement.
+
+**How it stays light enough for a phone.** The camera never moves, so the expensive part (working out what every pixel sees, with shadows and reflections) is done once, a strip at a time over the first half second, and stored. Every frame after that only adds the moving things on top.
+
+**Tested in a browser** (software graphics, so only looks, not speed): the street, lamps, reflections, rain, fog and wiping all draw, no errors, and the build passes. I haven't seen it on a real phone yet, so speed there is unknown. Sound is unchanged.
+
+**New concepts.**
+- **Ray marching:** for each pixel, step along a line out of the eye until it touches something. The world is described as maths ("how far am I from the nearest wall?"), not as a 3D model file.
+- **Cel shading:** the cartoon look. Light snaps to a few flat tones, with drawn outlines.
+- **Deferred rendering:** work out what each pixel sees once and store it, then do the lighting and effects later from that stored picture.

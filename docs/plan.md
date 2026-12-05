@@ -103,6 +103,7 @@ Goal: make it beautiful, and make the settled state last for hours.
 Goal: the first moment and everything around the sound.
 
 - A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
+- **Street through the window (5 Dec, sketch at `/?street`, `/?street&clear` without fog):** a fresh start on the fogged-window idea (the earlier `/?glass` sketch is on branch `claude/happy-darwin-te3irl`). A real 3D street built in a shader and drawn cel-shaded: facades with recessed windows and sills, lit shopfronts, awnings, lamps, parked cars, trees, a skyline behind, wet road with streaky reflections, rain, the odd passing car. Seen through a painted sash window. Moving wipes the fog; stillness lets it return at the settle pace; stirring brings heavier, slanting rain. Tyler to judge before it replaces the star field.
 - Visuals for stirring and settling, designed with you. Respect the phone's "reduce motion" setting. Tyler likes the star field (`src/field.ts`): keep it as the base. Moving stars draw smooth fading tails and the canvas is cleared every frame, so nothing is left behind.
 - A quiet "jnsy.studio" link back to the main site, top-left (debug readout moved to top-right).
 - Volume and mute, and a gentle fade in and out.
