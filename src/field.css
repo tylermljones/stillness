@@ -86,3 +86,13 @@ h1 {
   pointer-events: none;
   white-space: pre;
 }
+
+#intro a {
+  color: var(--dim);
+  text-underline-offset: 0.25em;
+}
+
+#intro a:hover,
+#intro a:focus-visible {
+  color: var(--bone);
+}

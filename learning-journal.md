@@ -201,3 +201,16 @@
 **New concepts.**
 - **Impulse response:** a recording (or here, a recipe) of how a room answers a single click. A convolution reverb plays every sound through it, so the music sounds like it's in that room.
 - **Feedback (in a delay):** sending part of the echo back into the delay so it echoes again, a little quieter each time.
+
+## 2026-12-05: Clearer intro and a "how it works" page
+
+**What Tyler asked for.** The intro line "Be still, and it settles" didn't explain the idea, and a "how it works" page linked from the intro.
+
+**What changed.**
+- **Intro now reads:** "Moving stirs up notes. Stillness stretches them into a slow haze. The longer you stay still, the deeper it goes." The last line is the key: it tells people stillness is the point, not just an off switch.
+- **New page, `/how.html`**, linked as "How it works" next to "Headphones help". It covers moving, being still (the heart of it), where you are, that everything is made live, and a few tips. It stays vague about the hidden landscape on purpose, so the field keeps its mystery.
+
+**Tested in a browser.** Build passes, the link opens the page, it reads well on a phone-sized screen, no console errors.
+
+**New concept.**
+- **Static page:** a page that's just text and styling, with no code running. It loads instantly and can't break the audio.

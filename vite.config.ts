@@ -7,8 +7,8 @@ export default defineConfig(({ mode }) => ({
   plugins: mode === 'phone' ? [basicSsl()] : [],
   build: {
     rolldownOptions: {
-      // Two pages: the field, and the Phase 1 test panel for diagnosing phones.
-      input: { main: 'index.html', test: 'test.html' },
+      // The field, its "how it works" page, and the Phase 1 test panel for phones.
+      input: { main: 'index.html', how: 'how.html', test: 'test.html' },
     },
   },
 }));
