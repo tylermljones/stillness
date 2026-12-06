@@ -32,11 +32,11 @@ export const TUNING = {
   shakeRestSeconds: 10,
   /** Tilting this many degrees from the usual pose reaches the edge of the field. */
   shakeTiltEdge: 45,
-  /** Fog patches a full shake wipes per second, spread over the glass. Big and quick, because you can't watch the screen while shaking: it should look shaken clear when you stop. */
-  shakeFogPatches: 16,
+  /** Fog patches a full shake wipes per second, spread over the glass. Big and quick, because you can't watch the screen while shaking: it should look clearly wiped when you stop. Set two-fifths of the way from the first, too-subtle numbers to ones that cleared the whole glass (Tyler). */
+  shakeFogPatches: 11.2,
   /** Patch size, in wiping brushes: at a light shake, and at a full one. */
-  shakeFogSizeLight: 2.4,
-  shakeFogSizeFull: 4.8,
+  shakeFogSizeLight: 1.44,
+  shakeFogSizeFull: 2.88,
 
   // --- Harmony ---
   /** Seconds between chord changes (random in this range)... */
