@@ -393,7 +393,11 @@ The README still described Phase 2 (the stir) and was mostly the Phase 1 phone-t
 
 **What surprised us.** Desktop Chrome now asks for motion permission too, like iPhones always have. The in-app browser said no, which was a handy test that refusing breaks nothing. To test shaking itself on a laptop, we pretended permission was granted and fed in made-up sensor readings: a wobble, one bump, a firm shake, walking.
 
-**Not yet checked.** A real phone. The dead zone and full-shake numbers in `tuning.ts` are starting guesses to tune by hand. The Vercel preview link is the way to try it.
+**On a real phone (iPhone).** First try felt like nothing happened. Two problems, found in order:
+- The debug readout was pinned right and never wrapped, so on a phone its long lines pushed it off the left edge and cut off every label. Fixed so it wraps inside the screen. Only then could Tyler read the shake line.
+- The readout showed shake reaching 1.00, but only with aggressive shaking. So the sensor worked; the settings were too stiff. A full shake needed about 12 m/s², and the fog patches were fingertip-sized, which you can't see while you're shaking the screen. Halved the full-shake level (the calm-hand level stayed), and made the patches bigger and more frequent. Clearing the whole glass was too much, so Tyler had it set two-fifths of the way back.
+
+**Lesson.** Check the readout itself works on a phone before asking someone to read it. And for anything you feel through your hands, a laptop test with made-up numbers only proves the wiring; the feel needs a real phone.
 
 **New concepts.**
 - **Accelerometer:** the phone's motion sensor. It always feels gravity pulling down, so we take that out to see only your movement. What's left over also tells us how the phone is tilted.
