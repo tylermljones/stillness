@@ -379,3 +379,7 @@ Tyler, on his Windows PC: the street takes too long to appear and the page feels
 ## 2026-12-05: A lamppost favicon
 
 Tyler asked for the favicon to become a lamppost, in the same style. It keeps the same near-black square, flat bone lines and two small bone dots, and the amber dot is now the lamp itself, hanging from a shepherd's-crook post with a small hood, like the old lamps in the street. The lines are a little finer than the old star's trail so the shape still reads at 16 pixels. All three pages already point at `public/favicon.svg`, so nothing else changed.
+
+## 2026-12-06: The README catches up
+
+The README still described Phase 2 (the stir) and was mostly the Phase 1 phone-test instructions, while the live site is now the rainy window that follows the visitor's sky. Tyler asked for it to say what the piece really is, for developers and hiring managers, since this repo is public. It now covers the idea, the energy model, the live stretch, the wandering harmony, the real sky, how loading was made fast, what's still to come, and the test pages and address options.
