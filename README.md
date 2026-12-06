@@ -12,7 +12,7 @@ I came up with the idea, shaped the sound and direct the design, and built it wi
 
 ### One number: energy
 
-Everything hangs off a single value from 0 (still) to 1 (stirred right up). Movement adds energy, faster movement more. When you stop, nothing changes for a few seconds, then it glides down an S-curve over about 75 seconds. Energy sets how much of the sound is stretched, how much plain sound you hear under it, wind gusts and how busy the arpeggio is.
+Everything hangs off a single value from 0 (still) to 1 (stirred right up). Movement adds energy, faster movement more. On a phone, shaking counts as movement too (`src/shake.ts`): above a calm-hand dead zone, it stirs like a finger, wipes patches of fog, and while shaking, tilt picks where you are on the terrain. Walking counts, so you settle it by stopping. When you stop, nothing changes for a few seconds, then it glides down an S-curve over about 75 seconds. Energy sets how much of the sound is stretched, how much plain sound you hear under it, wind gusts and how busy the arpeggio is.
 
 Where you move matters too, but nothing is marked. Each setting reads its own gently bumpy terrain across the window, which creeps over a few minutes and is new each visit.
 

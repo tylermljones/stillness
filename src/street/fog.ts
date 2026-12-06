@@ -70,7 +70,11 @@ export function createFog(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement)
     }
   }
 
-  function update(dt: number) {
+  // Shaking has no spot on the screen, so it clears soft patches spread over the glass.
+  let patchesDue = 0;
+
+  /** shake: how hard the phone is being shaken, 0 to 1. */
+  function update(dt: number, shake = 0) {
     const md = Math.min(canvas.clientWidth, canvas.clientHeight);
     const radius = Math.max(T.brushMin, Math.min(T.brushMax, md * T.brush));
     for (let k = 0; k < pending.length; k += 4) {
@@ -79,6 +83,10 @@ export function createFog(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement)
       for (let s = 1; s <= steps; s++) stamp(x0 + ((x1 - x0) * s) / steps, y0 + ((y1 - y0) * s) / steps, radius);
     }
     pending.length = 0;
+    patchesDue += shake * TUNING.shakeFogPatches * dt;
+    for (; patchesDue >= 1; patchesDue--) {
+      stamp(Math.random() * canvas.clientWidth, Math.random() * canvas.clientHeight, radius * (TUNING.shakeFogSizeLight + (TUNING.shakeFogSizeFull - TUNING.shakeFogSizeLight) * shake));
+    }
     // Fog returns: nothing for a few seconds, then it creeps back in from the edges.
     const fall = dt / T.fogTime;
     const creep = Math.min(1, dt * T.fogCreep);

@@ -104,7 +104,18 @@ h1 {
   color: var(--bone);
   background: rgba(3, 3, 4, 0.75);
   pointer-events: none;
-  white-space: pre;
+  /* Long lines wrap inside the screen; unwrapped, they pushed the box off the
+     left edge of a phone and cut off the start of every line. */
+  max-width: calc(100vw - 1.5rem);
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  #debug {
+    font-size: 0.625rem;
+  }
 }
 
 #intro a {

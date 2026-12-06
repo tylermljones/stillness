@@ -217,13 +217,13 @@ export function createStreet(canvas: HTMLCanvasElement, { sky, onFail, clear = f
 
   function draw(s: StirState, dt: number) {
     time += reduceMotion ? dt * 0.3 : dt;
-    fog.update(dt);
+    fog.update(dt, s.shake);
     traffic.update(dt, glassy);
     glassy += (smoothstep(0.4, 0.05, s.energy) - glassy) * Math.min(1, dt / 4);
     cues.update(time, dt);
     const target = T.rainSettled + (T.rainStirred - T.rainSettled) * s.energy;
     rain += (target - rain) * Math.min(1, dt / 3);
-    slant += (s.gust * T.rainSlant * Math.sign(s.vx || 1) - slant) * Math.min(1, dt / 1.5);
+    slant += (s.gust * T.rainSlant * Math.sign(s.vx || s.shakeVx || 1) - slant) * Math.min(1, dt / 1.5);
     fall = (fall + (reduceMotion ? dt * 0.3 : dt) * (1 + Math.abs(slant))) % 10000;
 
     if (dt > 0) stats.fps += (1 / dt - stats.fps) * 0.05;
