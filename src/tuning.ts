@@ -21,8 +21,8 @@ export const TUNING = {
   // --- Shaking the phone (see src/shake.ts). Tune these on a real phone. ---
   /** Movement below this (m/s², gravity removed) is a calm hand and counts as still. Walking goes over it, on purpose. */
   shakeDeadZone: 1.2,
-  /** Movement that counts as a full stir, m/s². A firm shake. */
-  shakeFull: 12,
+  /** Movement that counts as a full stir, m/s². A firm but comfortable shake (12 needed shaking hard on an iPhone). */
+  shakeFull: 6,
   /** Seconds for the shake stir to rise and fall, so one bump (putting the phone down) only stirs a little. */
   shakeRise: 0.25,
   shakeFall: 0.12,
@@ -32,8 +32,11 @@ export const TUNING = {
   shakeRestSeconds: 10,
   /** Tilting this many degrees from the usual pose reaches the edge of the field. */
   shakeTiltEdge: 45,
-  /** Fog patches a full shake wipes per second, spread over the glass. */
-  shakeFogPatches: 8,
+  /** Fog patches a full shake wipes per second, spread over the glass. Big and quick, because you can't watch the screen while shaking: it should look shaken clear when you stop. */
+  shakeFogPatches: 16,
+  /** Patch size, in wiping brushes: at a light shake, and at a full one. */
+  shakeFogSizeLight: 2.4,
+  shakeFogSizeFull: 4.8,
 
   // --- Harmony ---
   /** Seconds between chord changes (random in this range)... */

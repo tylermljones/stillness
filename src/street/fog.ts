@@ -85,7 +85,7 @@ export function createFog(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement)
     pending.length = 0;
     patchesDue += shake * TUNING.shakeFogPatches * dt;
     for (; patchesDue >= 1; patchesDue--) {
-      stamp(Math.random() * canvas.clientWidth, Math.random() * canvas.clientHeight, radius * (0.8 + shake * 0.8));
+      stamp(Math.random() * canvas.clientWidth, Math.random() * canvas.clientHeight, radius * (TUNING.shakeFogSizeLight + (TUNING.shakeFogSizeFull - TUNING.shakeFogSizeLight) * shake));
     }
     // Fog returns: nothing for a few seconds, then it creeps back in from the edges.
     const fall = dt / T.fogTime;
