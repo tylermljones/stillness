@@ -6,6 +6,7 @@ import { openAudioContext } from './audio/context.ts';
 import { createMix } from './audio/mix.ts';
 import { loadPercent, meterLevel } from './audio/stats.ts';
 import { createStir } from './energy.ts';
+import { createShake } from './shake.ts';
 import { createField } from './field.ts';
 import { createStreet } from './street/street.ts';
 import { createSky, skyOptionsFromUrl } from './sky/sky.ts';
@@ -20,7 +21,9 @@ const enterBtn = $<HTMLButtonElement>('enter');
 const errorEl = $('error');
 const debugEl = $('debug');
 
-let stir = createStir(canvas);
+// Shaking the phone stirs it too, once the enter tap has asked for the sensor.
+const shake = createShake();
+let stir = createStir(canvas, shake);
 // The rainy street through a window is the main view; /?stars (or a device that can't draw the street) gets the star field.
 type Music = { chord(keyChanged: boolean, fade: number): void; hit(): void; drone(level: number): void };
 type Visual = {
@@ -49,7 +52,7 @@ function useStars() {
   const fresh = canvas.cloneNode(false) as HTMLCanvasElement;
   canvas.replaceWith(fresh);
   canvas = fresh;
-  stir = createStir(canvas);
+  stir = createStir(canvas, shake);
   canvas.addEventListener('touchstart', threeFingers);
   field = useStarsLabel(createField(canvas));
 }
@@ -69,6 +72,7 @@ async function enter() {
   try {
     // Open the audio in the tap itself, before any waiting, or phones stay silent.
     const opened = openAudioContext();
+    shake.start(); // also in the tap: iPhones only ask for motion from one
     field.hold?.(2); // let the audio start cleanly before building more of the street
     const { startEngine, createConductor, createHits } = await loadAudioCode();
     const engine = await startEngine(opened);
@@ -121,6 +125,7 @@ function debugText(out: number, s: StretchStats | null, ctx: AudioContext, h: Ha
   return [
     `energy   ${f(st.energy)}   settle ${Math.round(st.settle * 100)}%`,
     `gust     ${f(st.gust)}`,
+    `shake    ${shake.status}  ${f(st.shake)}`,
     `key      ${h.keyName}  chord ${h.chordName}  next chord ${Math.round(h.secondsToChord)} s, key ${Math.round(h.secondsToKey)} s`,
     `where    x ${f(st.x)}  y ${f(st.y)}`,
     `axes     ${Object.entries(live.axes).map(([k, v]) => `${k} ${f(v)}`).join('  ')}`,

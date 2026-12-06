@@ -18,6 +18,23 @@ export const TUNING = {
   /** Smoothing for where in the field you're stirring, in seconds. */
   positionSmoothing: 0.6,
 
+  // --- Shaking the phone (see src/shake.ts). Tune these on a real phone. ---
+  /** Movement below this (m/s², gravity removed) is a calm hand and counts as still. Walking goes over it, on purpose. */
+  shakeDeadZone: 1.2,
+  /** Movement that counts as a full stir, m/s². A firm shake. */
+  shakeFull: 12,
+  /** Seconds for the shake stir to rise and fall, so one bump (putting the phone down) only stirs a little. */
+  shakeRise: 0.25,
+  shakeFall: 0.12,
+  /** How slowly gravity is followed, in seconds (to take it out, and for tilt). */
+  shakeGravitySeconds: 0.4,
+  /** Tilt is measured from the usual pose, averaged over this many seconds. */
+  shakeRestSeconds: 10,
+  /** Tilting this many degrees from the usual pose reaches the edge of the field. */
+  shakeTiltEdge: 45,
+  /** Fog patches a full shake wipes per second, spread over the glass. */
+  shakeFogPatches: 8,
+
   // --- Harmony ---
   /** Seconds between chord changes (random in this range)... */
   chordGapMin: 8,

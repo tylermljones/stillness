@@ -71,6 +71,14 @@ export function createField(canvas: HTMLCanvasElement) {
         m.vy += (s.vy / aspect) * f;
       }
 
+      // Shaking the phone: every mote gets a nudge the way it's shaken, each a
+      // little differently, like a snow globe.
+      if (s.shake > 0.01) {
+        const f = push * dt * 0.6 * (0.5 + Math.sin(m.phase * 7.3) * 0.5);
+        m.vx += s.shakeVx * f;
+        m.vy += (s.shakeVy / aspect) * f;
+      }
+
       m.vx *= Math.exp(-dt * 1.2);
       m.vy *= Math.exp(-dt * 1.2);
       m.x = (m.x + m.vx * dt + 1) % 1;

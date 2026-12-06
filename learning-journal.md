@@ -383,3 +383,20 @@ Tyler asked for the favicon to become a lamppost, in the same style. It keeps th
 ## 2026-12-06: The README catches up
 
 The README still described Phase 2 (the stir) and was mostly the Phase 1 phone-test instructions, while the live site is now the rainy window that follows the visitor's sky. Tyler asked for it to say what the piece really is, for developers and hiring managers, since this repo is public. It now covers the idea, the energy model, the live stretch, the wandering harmony, the real sky, how loading was made fast, what's still to come, and the test pages and address options.
+
+
+## 2026-12-07: Shake the phone to stir it
+
+**What we built.** A friend tried shaking his phone to stir the piece, so now that works. Shaking stirs the music the same way a finger does, clears soft patches of fog from the glass, and slants the rain the way you shook. While you shake, tilting the phone moves you around the hidden terrain. A calm hand counts as still; walking counts as moving, on purpose, so you settle it by stopping. Laptops and anyone who says no to motion carry on exactly as before.
+
+**Why it fits.** This is the first step of turning Stillness into a collection (a forest piece and a gallery come next). Holding your phone still becomes another way to play stillness.
+
+**What surprised us.** Desktop Chrome now asks for motion permission too, like iPhones always have. The in-app browser said no, which was a handy test that refusing breaks nothing. To test shaking itself on a laptop, we pretended permission was granted and fed in made-up sensor readings: a wobble, one bump, a firm shake, walking.
+
+**Not yet checked.** A real phone. The dead zone and full-shake numbers in `tuning.ts` are starting guesses to tune by hand. The Vercel preview link is the way to try it.
+
+**New concepts.**
+- **Accelerometer:** the phone's motion sensor. It always feels gravity pulling down, so we take that out to see only your movement. What's left over also tells us how the phone is tilted.
+- **Dead zone:** a level of movement that's ignored, so small wobbles don't count. Like a steering wheel with a little play in it.
+
+**Screenshot reminder.** Once it's on a phone, record a short screen video (or a photo) of the fog clearing in patches as you shake.
