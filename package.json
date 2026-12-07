@@ -16,8 +16,7 @@
   },
   "dependencies": {
     "@strudel/web": "^1.4.0",
-    "@types/suncalc": "^1.9.2",
-    "suncalc": "^1.9.0"
+    "suncalc": "^2.1.4"
   },
   "license": "AGPL-3.0-or-later"
 }
