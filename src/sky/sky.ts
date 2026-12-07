@@ -6,7 +6,7 @@
 // ?time=2026-06-21T17:30 local time in the zone, &tz=Europe/London, &speed=600,
 // where one real second is ten sky minutes).
 
-import SunCalc from 'suncalc';
+import * as SunCalc from 'suncalc';
 import { ZONES } from './zones.ts';
 
 export interface SkyState {
@@ -128,13 +128,13 @@ export function createSky({ zone, time, speed }: SkyOptions) {
       const [lat, lng] = place;
       const sun = SunCalc.getPosition(date, lat, lng);
       const moon = SunCalc.getMoonPosition(date, lat, lng);
-      // SunCalc measures azimuth from south, turning west. Compass bearing is from north, turning east.
-      sunAlt = sun.altitude * DEG;
-      sunBearing = (sun.azimuth * DEG + 180 + 360) % 360;
-      moonAlt = moon.altitude * DEG;
-      moonBearing = (moon.azimuth * DEG + 180 + 360) % 360;
-      // Bright side relative to straight up, anticlockwise (SunCalc's own recipe).
-      litAngle = ill.angle - moon.parallacticAngle;
+      // SunCalc 2 gives degrees, with azimuth already a compass bearing (from north, turning east).
+      sunAlt = sun.altitude;
+      sunBearing = sun.azimuth;
+      moonAlt = moon.altitude;
+      moonBearing = moon.azimuth;
+      // Bright side relative to straight up, anticlockwise (SunCalc's own recipe), in radians for the shader.
+      litAngle = (ill.angle - moon.parallacticAngle) / DEG;
       const noon = SunCalc.getTimes(date, lat, lng).solarNoon.getTime();
       const hourAngle = (((date.getTime() - noon) / 3.6e6) * Math.PI) / 12;
       evening = 0.5 + 0.5 * Math.sin(hourAngle);
