@@ -404,3 +404,19 @@ The README still described Phase 2 (the stir) and was mostly the Phase 1 phone-t
 - **Dead zone:** a level of movement that's ignored, so small wobbles don't count. Like a steering wheel with a little play in it.
 
 **Screenshot reminder.** Once it's on a phone, record a short screen video (or a photo) of the fog clearing in patches as you shake.
+
+## 2026-12-23: The words around the window get the jnsy type
+
+**What we built.** VT323 (a blocky, old-terminal typeface) for the title, enter button, jnsy.studio link and section labels, and IBM Plex Sans for reading. The font files live in the repo with their licences. "stillness" now comes into focus once as the page opens, and the amber text is gone. The street, the sound and the sill clock weren't touched.
+
+**What went wrong.**
+- The grey intro text was hard to read over a daytime sky (as low as 2.5:1, where 4.5:1 is the usual minimum). The old grey had the same problem. It's now lighter on the intro only.
+- The bigger type pushed "How it works" onto the sill clock on a sideways phone. Short screens now get tighter spacing.
+
+**New concepts.**
+- **Contrast ratio:** how far apart the brightness of text and background is. 1:1 is invisible, 21:1 is white on black. Over a moving picture you have to measure against the brightest thing behind the words, not the page colour.
+- **Self-hosting fonts:** serving the font files ourselves. Our security policy only lets the page load from its own address, so a Google Fonts link would be blocked.
+
+**Steps in from Tyler:** none during the build.
+
+**Screenshot reminder.** Win + Shift + S on the intro at dusk, with the title sharp and the street behind it.

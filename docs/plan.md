@@ -103,6 +103,7 @@ Goal: make it beautiful, and make the settled state last for hours.
 Goal: the first moment and everything around the sound.
 
 - A calm enter screen (browsers need one tap before sound can start), with a "headphones help" note.
+- **Type, the jnsy system (built 23 Dec, Tyler's brief):** VT323 for titles, the enter button, the jnsy.studio link and section labels; IBM Plex Sans for reading; off-white, no amber text. Fonts are self-hosted in `public/fonts` because the security policy blocks font hosts. "stillness" focuses in once over 0.85 s (not with reduce motion). The intro's grey is lighter than the how-it-works page's, to stay readable over a daytime sky. `test.html` keeps the old look.
 - **Street through the window (5 Dec, sketch at `/?street`, `/?street&clear` without fog):** a fresh start on the fogged-window idea (the earlier `/?glass` sketch is on branch `claude/happy-darwin-te3irl`). A real 3D street built in a shader and drawn cel-shaded: facades with recessed windows and sills, lit shopfronts, awnings, lamps, parked cars, trees, a skyline behind, wet road with streaky reflections, rain, the odd passing car. Seen through a painted sash window. Moving wipes the fog; stillness lets it return at the settle pace; stirring brings heavier, slanting rain. Tyler to judge before it replaces the star field.
 - **Street plan (agreed 5 Dec), stopping after each step for Tyler to look:**
   1. Polish: clean window outlines, sharper cars, thinner cooler fog, more street life (power lines, bus stop, maybe one person with an umbrella, Tyler to judge).
