@@ -1,12 +1,13 @@
 /* The "how it works" page. Same palette as the field, but a page you can scroll. */
+@import './fonts.css';
+
 :root {
   --bone: #e9e4da;
   --night: #030304;
-  --amber: #e0a240;
   --dim: #8a857c;
   color-scheme: dark;
-  font-family: 'Fragment Mono', ui-monospace, Menlo, Consolas, monospace;
-  font-size: 15px;
+  font-family: var(--reading);
+  font-size: 16px;
   background: var(--night);
   color: var(--bone);
 }
@@ -23,18 +24,22 @@ main {
 }
 
 h1 {
-  font-size: 1.1rem;
+  font-family: var(--display);
+  font-size: 2.75rem;
   font-weight: 400;
-  letter-spacing: 0.2em;
+  line-height: 1.1;
+  letter-spacing: 0.1em;
   margin: 3rem 0 1.5rem;
 }
 
 h2 {
-  font-size: 0.85rem;
+  font-family: var(--display);
+  font-size: 1.6rem;
   font-weight: 400;
-  letter-spacing: 0.15em;
+  line-height: 1.2;
+  letter-spacing: 0.1em;
   text-transform: lowercase;
-  color: var(--amber);
+  color: var(--bone);
   margin: 2.75rem 0 0.5rem;
 }
 
@@ -58,7 +63,7 @@ a {
 
 a:hover,
 a:focus-visible {
-  color: var(--amber);
+  text-decoration-thickness: 2px;
 }
 
 .back a {
